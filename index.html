@@ -1746,11 +1746,12 @@ function copyTextarea(id) {
     navigator.clipboard.writeText(el.value).then(() => showToast("📋 Көчүрүлдү!"));
 }
 
-async function callGeminiApi(apiKey, requestBody) {
-    const candidates = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash"];
+async function callGeminiApi(apiKey, requestBody, statusCb) {
+    const candidates = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-3.8-flash"];
     let lastErr = null;
-    for (const modelName of candidates) {
-        for (let attempt = 0; attempt < 2; attempt++) {
+    for (let round = 0; round < 3; round++) {
+        let minRetryMs = 0;
+        for (const modelName of candidates) {
             try {
                 const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`, {
                     method: "POST",
@@ -1761,22 +1762,36 @@ async function callGeminiApi(apiKey, requestBody) {
                 const err = await res.json().catch(() => ({}));
                 const msg = err?.error?.message || ("API катасы (" + res.status + ")");
                 lastErr = new Error(msg);
-                if ((res.status === 429 || res.status === 503) && attempt === 0) {
-                    await new Promise(r => setTimeout(r, 2000));
+                if (res.status === 429 || res.status === 503 || /quota|rate|limit|overloaded/i.test(msg)) {
+                    const m = msg.match(/retry in\s+([\d.]+)s/i);
+                    const waitMs = m ? Math.ceil((parseFloat(m[1]) + 1) * 1000) : 7000;
+                    if (!minRetryMs || waitMs < minRetryMs) minRetryMs = waitMs;
+                    continue; // башка моделди дароо текшерүү
+                }
+                if (res.status === 404 || res.status === 400 || /model|not found|supported/i.test(msg)) {
                     continue;
                 }
-                if (res.status !== 404 && res.status !== 400 && !/model|not found|supported/i.test(msg)) throw lastErr;
-                break;
+                throw lastErr;
             } catch (e) {
                 lastErr = e;
-                if (/429|503|overloaded|quota/i.test(String(e?.message || "")) && attempt === 0) {
-                    await new Promise(r => setTimeout(r, 2000));
+                const em = String(e?.message || "");
+                if (/429|503|quota|rate|limit|overloaded/i.test(em)) {
+                    const m = em.match(/retry in\s+([\d.]+)s/i);
+                    const waitMs = m ? Math.ceil((parseFloat(m[1]) + 1) * 1000) : 7000;
+                    if (!minRetryMs || waitMs < minRetryMs) minRetryMs = waitMs;
                     continue;
                 }
-                if (!/404|400|model|not found|supported/i.test(String(e?.message || ""))) throw e;
-                break;
+                if (/404|400|model|not found|supported/i.test(em)) continue;
+                throw e;
             }
         }
+        if (minRetryMs > 0 && round < 2) {
+            const secs = Math.ceil(minRetryMs / 1000);
+            if (statusCb) statusCb(`⏳ AI лимитинен улам ${secs} сек күтүлүүдө, анан уланат...`);
+            await new Promise(r => setTimeout(r, Math.min(minRetryMs, 20000)));
+            continue;
+        }
+        break;
     }
     throw lastErr || new Error("AI модели жооп берген жок");
 }
@@ -1878,19 +1893,26 @@ async function runGeminiTranslationForVideo(videoObj, blob, statusCb) {
     if (statusCb) statusCb("⏳ AI баланын сөзүн угуп, кыргызча жазып, арабча которуп жатат...");
 
     const exMatch = findExcelMatchByFileNumber(videoObj?.fileNumber);
-    const prompt = `Бул аудио/видео жазуудан баланын сүйлөгөн сөздөрүн (кыргызча, орусча же арабча) өтө кылдат угуп, так текстке түшүр.
+    const prompt = `Сен жетим балдардын видеоотчётторун кыргызчадан арабчага которуучу кесипкөй адиссиң. Бул аудио/видео жазуудан баланын сүйлөгөн сөздөрүн (кыргызча, орусча же арабча) өтө кылдат угуп, так текстке түшүр жана сабаттуу, табигый араб тилине котор.
 Файл номери: ${videoObj?.fileNumber || ""}. ${exMatch?.gender ? "Баланын жынысы: " + exMatch.gender + "." : ""} ${exMatch?.childName ? "Баланын аты: " + exMatch.childName + "." : ""} ${exMatch?.kafilName ? "Каафилдин аты: " + exMatch.kafilName + "." : ""}
-ТАПШЫРМА:
-1. "kyrgyz": Бала эмне деп сүйлөгөнүн кыргыз тилинде так, катасыз, түшүнүктүү кылып жаз.
-2. "arabic": Ошол сөздү жетим баланын отчётуна ылайык сабаттуу, табигый, көркөм араб тилине котор.
-3. Эгер сөз угулбаса "kyrgyz" талаасына "[Сөз угулган жок]" деп жаз.
+
+ЭРЕЖЕЛЕР:
+1. "kyrgyz": Бала эмне деп сүйлөгөнүн кыргыз тилинде толук, катасыз, так угуп жаз (сөзмө-сөз, маанисин бузбай).
+2. "arabic": Баланын сөзүн жетим баланын Кувейттик демөөрчүгө (каафилге) жазган расмий отчётунун стилинде табигый, көркөм, сабаттуу араб тилине сап-сап (Enter менен) бөлүп котор:
+   - Саламдашуу (мисалы: السلام عليكم بابا ... / ماما ... / فاعل خير — каафилге жараша)
+   - Өзүн тааныштыруу (اسمي ...)
+   - Кепилдик (кафала) үчүн ыраазычылык (شكراً لكفالتكم التي أستلمها بانتظام / وكفالتكم تساعدني في ...)
+   - Бата-тилек (أسأل الله لكم الصحة والعافية وطول العمر / أتمنى لأهل الكويت الأمن والأمان / شكراً لكم وجزاكم الله خيراً)
+   - Эгер бала кошумча нерселерди айтса (окуусу, классы, эмне алганы, каалоосу), аны да так кошуп котор. Эгер кыз бала болсо аял формасында (أنثى), эркек бала болсо эркек формасында (ذكر) жаз.
+3. Эгер аудиодо такыр сөз угулбаса "kyrgyz" талаасына "[Сөз угулган жок]" деп жаз.
+
 ЖАЛАҢ JSON форматта жооп кайтар:
 {"kyrgyz": "...", "arabic": "..."}`;
 
     const data = await callGeminiApi(apiKey, {
         contents: [{ parts: [mediaPart, { text: prompt }] }],
         generationConfig: { temperature: 0.15, responseMimeType: "application/json" }
-    });
+    }, statusCb);
     const raw = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
     if (!raw) throw new Error("AI бош жооп кайтарды (кайра аракет кылып көрүңүз).");
     let parsed = { kyrgyz: raw, arabic: "" };
@@ -1969,7 +1991,8 @@ async function startBatchTranslate(onlySelected = false) {
             }
             if (!res.ok) throw new Error("Drive катасы (" + res.status + ")");
             const blob = await res.blob();
-            const tr = await runGeminiTranslationForVideo(v, blob);
+            const tr = await runGeminiTranslationForVideo(v, blob, msg => { if (statusText) statusText.textContent = `${i + 1}/${targets.length}: ${msg}`; });
+            if (i < targets.length - 1) await new Promise(r => setTimeout(r, 1500));
 
             const list = getVideos();
             const idx = list.findIndex(x => x.id === v.id);
