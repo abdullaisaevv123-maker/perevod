@@ -236,7 +236,7 @@ body.sidebar-collapsed .app-shell{gap:0!important;}
     box-shadow:0 6px 20px rgba(60,40,160,.07);
 }
 .video-frame-wrap{
-    width:100%;aspect-ratio:16/9;max-height:380px;background:#0f172a;border-radius:14px;overflow:hidden;
+    width:100%;aspect-ratio:16/9;max-height:270px;background:#0f172a;border-radius:14px;overflow:hidden;
 }
 .video-frame-wrap iframe,.video-frame-wrap video{width:100%;height:100%;border:0;display:block;object-fit:contain;}
 .video-meta-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;}
@@ -247,11 +247,6 @@ body.sidebar-collapsed .app-shell{gap:0!important;}
 .takrir-speech-box{
     background:#fff;border:1px solid var(--ln);border-radius:20px;padding:16px;
     box-shadow:0 6px 20px rgba(60,40,160,.07);display:flex;flex-direction:column;gap:12px;
-}
-.takrir-speech-box.speech-expanded{
-    position:fixed!important;inset:16px!important;z-index:10005!important;
-    margin:0!important;border-radius:22px!important;overflow-y:auto!important;
-    box-shadow:0 24px 60px rgba(15,23,42,.35)!important;
 }
 .speech-box-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
 .speech-box-title{font-size:15px;font-weight:800;color:var(--ink);display:flex;align-items:center;gap:8px;}
@@ -280,12 +275,11 @@ body.sidebar-collapsed .app-shell{gap:0!important;}
 .speech-mini-btn{border:1px solid var(--ln);background:var(--soft);color:var(--brand);border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:700;}
 .speech-mini-btn:hover{background:#e7e3ff;}
 .speech-textarea{
-    width:100%;min-height:130px;padding:12px;border:1.5px solid var(--ln);border-radius:14px;
-    font-size:14px;line-height:1.55;resize:vertical;outline:none;background:#faf9ff;color:var(--ink);
+    width:100%;min-height:260px;padding:14px;border:1.5px solid var(--ln);border-radius:14px;
+    font-size:15px;line-height:1.65;resize:vertical;outline:none;background:#faf9ff;color:var(--ink);
 }
 .speech-textarea:focus{background:#fff;border-color:var(--brand);box-shadow:0 0 0 3px rgba(91,75,219,.12);}
-.speech-textarea.ar{font-family:'Cairo',sans-serif;font-size:16px;direction:rtl;text-align:right;}
-.takrir-speech-box.speech-expanded .speech-textarea{min-height:280px;}
+.speech-textarea.ar{font-family:'Cairo',sans-serif;font-size:18px;line-height:1.75;direction:rtl;text-align:right;}
 
 /* ---------- МОДАЛДАР & КУРАТОР ---------- */
 .modal-overlay{position:fixed;inset:0;z-index:8000;display:none;align-items:center;justify-content:center;padding:15px;background:rgba(29,26,69,.55);backdrop-filter:blur(5px);}
@@ -451,7 +445,13 @@ body.dark-mode .more-menu button:hover{background:#2a3942;}
     <p>Видео Google Drive папкасына жүктөлүп, «Котормо видеолор» тизмесине түшөт.</p>
     <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
       <input type="text" id="uploadFileNumberInput" placeholder="Файл номери (мисалы: 1450) — бош калтырсаңыз файл аты алынат">
-      <input type="file" id="uploadVideoFileInput" accept="video/*,audio/*" multiple style="padding:10px;background:#fff;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="settings-button" style="margin-top:0;flex:1;" onclick="document.getElementById('uploadVideoFileInput').click()">🎬 Файл(дар) тандоо</button>
+        <button type="button" class="settings-button secondary" style="margin-top:0;flex:1;" onclick="document.getElementById('uploadVideoFolderInput').click()">📁 Папка тандоо</button>
+      </div>
+      <input type="file" id="uploadVideoFileInput" accept="video/*,audio/*" multiple style="display:none" onchange="onUploadSourceSelected(this.files, false)">
+      <input type="file" id="uploadVideoFolderInput" webkitdirectory directory multiple style="display:none" onchange="onUploadSourceSelected(this.files, true)">
+      <div id="uploadSelectedSummary" class="settings-muted" style="padding:8px 12px;border-radius:10px;background:var(--soft);">Файл же папка тандала элек</div>
     </div>
     <div id="uploadProgressText" class="settings-muted" style="margin-top:10px;"></div>
     <div class="modal-actions">
@@ -510,7 +510,10 @@ body.dark-mode .more-menu button:hover{background:#2a3942;}
   <div class="modal">
     <h2>📂 Google Drive папкасын тандаңыз</h2>
     <div style="display:flex;gap:8px;margin-top:10px;">
-      <input type="text" id="newDriveFolderName" placeholder="Жаңы папканын аты...">
+      <input type="text" id="driveFolderSearchInput" placeholder="🔎 Папка издөө..." oninput="filterDriveFolderList(this.value)">
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <input type="text" id="newDriveFolderName" placeholder="Же жаңы папка түзүңүз...">
       <button type="button" class="settings-button" style="margin-top:0;white-space:nowrap;" onclick="createDriveFolderNow()">＋ Түзүү</button>
     </div>
     <div id="driveFolderList" class="folder-list"></div>
@@ -823,6 +826,18 @@ function saveGeminiKeyFromSettings() {
     showToast("✅ Gemini AI ачкычы сакталды");
 }
 
+
+function filterDriveFolderList(query) {
+    const listEl = document.getElementById("driveFolderList");
+    if (!listEl) return;
+    const q = String(query || "").trim().toLowerCase();
+    const all = window.__cachedDriveFolders || [];
+    const shown = q ? all.filter(f => String(f.name || "").toLowerCase().includes(q)) : all;
+    listEl.innerHTML = shown.length
+        ? shown.map(f => `<div class="folder-row" onclick="chooseDriveFolder('${f.id}','${escapeHTML(f.name)}')"><span>📁 ${escapeHTML(f.name)}</span><span style="color:var(--brand);font-size:12px;">Тандоо</span></div>`).join("")
+        : '<div class="settings-muted">Папка табылган жок. Жогорудан жаңы папка түзүңүз.</div>';
+}
+
 async function openDriveFolderPicker() {
     try {
         const token = await ensureDriveToken(false);
@@ -834,10 +849,10 @@ async function openDriveFolderPicker() {
             headers: { Authorization: "Bearer " + token }
         });
         const data = await res.json();
-        const folders = data.files || [];
-        listEl.innerHTML = folders.length
-            ? folders.map(f => `<div class="folder-row" onclick="chooseDriveFolder('${f.id}','${escapeHTML(f.name)}')"><span>📁 ${escapeHTML(f.name)}</span><span style="color:var(--brand);font-size:12px;">Тандоо</span></div>`).join("")
-            : '<div class="settings-muted">Папка табылган жок. Жогорудан жаңы папка түзүңүз.</div>';
+        window.__cachedDriveFolders = data.files || [];
+        const sInp = document.getElementById("driveFolderSearchInput");
+        if (sInp) sInp.value = "";
+        filterDriveFolderList("");
     } catch (e) {
         showToast("❌ " + (e.message || "Drive папкаларын алууда ката кетти"));
     }
@@ -926,14 +941,45 @@ async function syncVideosFromDrive() {
     }
 }
 
+let pendingUploadFiles = [];
+
+function isMediaVideoOrAudio(file) {
+    if (!file) return false;
+    const t = String(file.type || "").toLowerCase();
+    if (t.startsWith("video/") || t.startsWith("audio/")) return true;
+    return /\.(mp4|mov|mkv|webm|avi|m4v|3gp|mp3|m4a|wav|ogg|aac)$/i.test(file.name || "");
+}
+
+function onUploadSourceSelected(fileList, isFolder) {
+    const all = Array.from(fileList || []);
+    const media = isFolder ? all.filter(isMediaVideoOrAudio) : all;
+    pendingUploadFiles = media;
+    const sumEl = document.getElementById("uploadSelectedSummary");
+    if (sumEl) {
+        if (!media.length) {
+            sumEl.textContent = isFolder ? "⚠️ Бул папкада видео же аудио файл табылган жок." : "Файл тандала элек";
+        } else if (isFolder) {
+            const folderName = (media[0].webkitRelativePath || "").split("/")[0] || "Папка";
+            sumEl.textContent = `📁 «${folderName}» папкасынан ${media.length} видео/аудио тандалды`;
+        } else {
+            sumEl.textContent = `🎬 ${media.length} файл тандалды: ${media.slice(0, 3).map(f => f.name).join(", ")}${media.length > 3 ? "..." : ""}`;
+        }
+    }
+}
+
 function openUploadModal() {
     if (!getSelectedFolder()?.id) {
         showToast("⚠️ Адегенде Настройкадан Google Drive папкасын тандаңыз.");
         openSettingsModal();
         return;
     }
+    pendingUploadFiles = [];
     document.getElementById("uploadFileNumberInput").value = "";
     document.getElementById("uploadVideoFileInput").value = "";
+    const fi = document.getElementById("uploadVideoFolderInput");
+    if (fi) fi.value = "";
+    const sumEl = document.getElementById("uploadSelectedSummary");
+    if (sumEl) sumEl.textContent = "Файл же папка тандала элек";
     document.getElementById("uploadProgressText").textContent = "";
     openModal("uploadModal");
 }
@@ -941,8 +987,10 @@ function openUploadModal() {
 async function submitVideoUpload() {
     const folder = getSelectedFolder();
     if (!folder?.id) { showToast("⚠️ Папка тандалган эмес."); return; }
-    const files = Array.from(document.getElementById("uploadVideoFileInput").files || []);
-    if (!files.length) { showToast("⚠️ Видео файл тандаңыз."); return; }
+    const files = pendingUploadFiles.length
+        ? pendingUploadFiles
+        : Array.from(document.getElementById("uploadVideoFileInput").files || []);
+    if (!files.length) { showToast("⚠️ Видео файл же папка тандаңыз."); return; }
     const customNum = document.getElementById("uploadFileNumberInput").value.trim();
     const btn = document.getElementById("uploadSubmitBtn");
     const prog = document.getElementById("uploadProgressText");
@@ -1124,7 +1172,6 @@ function openVideoItem(id) {
                     <button type="button" class="speech-btn primary" id="speechDriveBtn" onclick="transcribeCurrentDriveVideo()">🤖 Видеону угуп котор</button>
                     <button type="button" class="speech-btn mic" id="speechMicBtn" onclick="toggleMicSpeech()">🎤 Микрофон</button>
                     <label class="speech-btn file" style="cursor:pointer;">📎 Файлдан<input type="file" accept="audio/*,video/*" style="display:none" onchange="handleLocalSpeechFile(this)"></label>
-                    <button type="button" class="speech-btn expand" id="speechExpandBtn" onclick="toggleSpeechFullscreen()">⤢ Чоңойтуу</button>
                 </div>
             </div>
             <div id="speechBoxStatus" class="speech-status">Видеону AI аркылуу угуу үчүн «🤖 Видеону угуп котор» баскычын басыңыз.</div>
@@ -1282,14 +1329,6 @@ function setSpeechStatus(msg, isErr = false) {
     if (!el) return;
     el.textContent = msg;
     el.classList.toggle("err", Boolean(isErr));
-}
-
-function toggleSpeechFullscreen() {
-    const box = document.getElementById("videoSpeechBox");
-    const btn = document.getElementById("speechExpandBtn");
-    if (!box) return;
-    const exp = box.classList.toggle("speech-expanded");
-    if (btn) btn.textContent = exp ? "⤡ Кичирейтүү" : "⤢ Чоңойтуу";
 }
 
 function copyTextarea(id) {
