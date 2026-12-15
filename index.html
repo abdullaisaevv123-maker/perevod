@@ -361,6 +361,7 @@ body.dark-mode .more-menu button:hover{background:#2a3942;}
     <div id="fileFilters">
       <button type="button" class="filter-btn active" data-filter="pending" onclick="setKotoruuFilter('pending')">🎥 Котормо видеолор <small id="countPending">0</small></button>
       <button type="button" class="filter-btn" data-filter="done" onclick="setKotoruuFilter('done')">✅ Которулуп бүткөндөр <small id="countDone">0</small></button>
+      <button type="button" class="filter-btn" data-filter="word" onclick="setKotoruuFilter('word')">📄 Ворд <small id="countWord">0</small></button>
     </div>
 
     <div class="top-right">
@@ -388,6 +389,9 @@ body.dark-mode .more-menu button:hover{background:#2a3942;}
         <div id="panelTitle">Котормо видеолор</div>
         <div class="search-area" style="flex-direction:column;align-items:stretch;gap:6px;">
           <input id="searchInput" class="search-box" type="text" placeholder="🔎 Файл номерин же атын издөө..." oninput="renderVideoList()">
+          <div id="wordDownloadSidebarBox" style="display:none;gap:6px;">
+            <button type="button" class="speech-btn done" style="width:100%;justify-content:center;" onclick="downloadWordDocument()">📥 Скачать Word (.doc)</button>
+          </div>
           <div id="batchTranslateStatus" style="display:none;font-size:11.5px;font-weight:700;padding:7px 10px;border-radius:10px;background:var(--soft);color:var(--brand);align-items:center;justify-content:space-between;gap:6px;">
             <span id="batchTranslateText">⏳ Которулууда...</span>
             <button type="button" style="border:0;border-radius:7px;background:#dc2626;color:#fff;padding:3px 8px;font-size:11px;font-weight:700;" onclick="stopBatchTranslate()">⏹ Токтотуу</button>
@@ -410,6 +414,7 @@ body.dark-mode .more-menu button:hover{background:#2a3942;}
           </div>
           <div class="main-header-actions" id="mainHeaderActions" style="display:none">
             <button type="button" class="header-pill-btn" id="toggleDoneHeaderBtn" onclick="toggleCurrentVideoDone()">✅ Которулуп бүттү</button>
+            <button type="button" class="header-pill-btn" id="toggleWordHeaderBtn" style="background:linear-gradient(135deg,#2563eb,#3b82f6);" onclick="toggleCurrentVideoWord()">📄 Вордго өткөрүү</button>
             <button type="button" class="header-icon-btn" title="Google Drive шилтемесин көчүрүү" onclick="copyCurrentDriveLink()">🔗</button>
             <button type="button" class="header-icon-btn" title="Өчүрүү" onclick="deleteCurrentVideo()">🗑</button>
           </div>
@@ -434,6 +439,7 @@ body.dark-mode .more-menu button:hover{background:#2a3942;}
   <button type="button" style="background:#7c3aed;" onclick="startBatchTranslate(true)">🤖 Тандалгандарды которуу</button>
   <button type="button" style="background:#4f46e5;" onclick="startBatchTranslate(false)">🤖 Баарын которуу</button>
   <button type="button" class="sel-done-btn" id="selMoveDoneBtn" onclick="bulkSetDone(true)">✅ Бүткөндөргө өткөрүү</button>
+  <button type="button" style="background:#0284c7;" id="selMoveWordBtn" onclick="bulkSetWord(true)">📄 Вордго өткөрүү</button>
   <button type="button" id="selMovePendingBtn" onclick="bulkSetDone(false)">↩ Котормого кайтаруу</button>
   <button type="button" class="sel-del-btn" onclick="bulkDeleteVideos()">🗑 Өчүрүү</button>
   <button type="button" class="sel-close-btn" onclick="clearSelection()">✕</button>
@@ -1083,23 +1089,33 @@ function setKotoruuFilter(filter) {
     });
     clearSelection();
     renderVideoList();
+    if (filter === "word") openWordPreviewView();
 }
 
 function updateBreadcrumb() {
     const pt = document.getElementById("panelTitle");
     if (!pt) return;
-    const title = kotoruuFilter === "done" ? "Которулуп бүткөндөр" : "Котормо видеолор";
-    const sub = kotoruuFilter === "done" ? "Которуусу даяр видеолор" : "Которула элек видеолор";
+    const titles = {
+        pending: ["Котормо видеолор", "Которула элек видеолор"],
+        done: ["Которулуп бүткөндөр", "Которуусу даяр видеолор"],
+        word: ["Ворд", "Арабча тексттерди Word'го жүктөө"]
+    };
+    const [title, sub] = titles[kotoruuFilter] || titles.pending;
     pt.innerHTML = `${title}<small>${escapeHTML(activeCurator)} • ${kotoruuYear} • ${sub}</small>`;
+    const wBox = document.getElementById("wordDownloadSidebarBox");
+    if (wBox) wBox.style.display = kotoruuFilter === "word" ? "flex" : "none";
 }
 
 
 function getVisibleVideos() {
     const all = getVideos();
     const q = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
-    const base = kotoruuFilter === "done" ? all.filter(v => Boolean(v.translated)) : all.filter(v => !v.translated);
+    let base;
+    if (kotoruuFilter === "word") base = all.filter(v => Boolean(v.inWord));
+    else if (kotoruuFilter === "done") base = all.filter(v => Boolean(v.translated) && !v.inWord);
+    else base = all.filter(v => !v.translated && !v.inWord);
     return q
-        ? base.filter(v => String(v.fileNumber || "").toLowerCase().includes(q) || String(v.name || "").toLowerCase().includes(q) || String(v.kgText || "").toLowerCase().includes(q))
+        ? base.filter(v => String(v.fileNumber || "").toLowerCase().includes(q) || String(v.name || "").toLowerCase().includes(q) || String(v.kgText || "").toLowerCase().includes(q) || String(v.arText || "").toLowerCase().includes(q))
         : base;
 }
 
@@ -1119,11 +1135,14 @@ function toggleSelectAllVisible() {
 function renderVideoList() {
     updateBreadcrumb();
     const all = getVideos();
-    const pendingList = all.filter(v => !v.translated);
-    const doneList = all.filter(v => Boolean(v.translated));
+    const pendingList = all.filter(v => !v.translated && !v.inWord);
+    const doneList = all.filter(v => Boolean(v.translated) && !v.inWord);
+    const wordList = all.filter(v => Boolean(v.inWord));
 
     document.getElementById("countPending").textContent = pendingList.length;
     document.getElementById("countDone").textContent = doneList.length;
+    const cw = document.getElementById("countWord");
+    if (cw) cw.textContent = wordList.length;
 
     const shown = getVisibleVideos();
 
@@ -1186,6 +1205,10 @@ function openVideoItem(id) {
         hdrDoneBtn.textContent = v.translated ? "↩ Котормого кайтаруу" : "✅ Которулуп бүттү";
         hdrDoneBtn.classList.toggle("reopen", Boolean(v.translated));
     }
+    const hdrWordBtn = document.getElementById("toggleWordHeaderBtn");
+    if (hdrWordBtn) {
+        hdrWordBtn.textContent = v.inWord ? "↩ Бүткөндөргө кайтаруу" : "📄 Вордго өткөрүү";
+    }
 
     const authUserParam = currentUser?.email ? `?authuser=${encodeURIComponent(currentUser.email)}` : "";
     const driveOpenUrl = `https://drive.google.com/file/d/${encodeURIComponent(v.driveId)}/view${authUserParam}`;
@@ -1235,6 +1258,7 @@ function openVideoItem(id) {
             <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
                 <button type="button" class="speech-btn save" onclick="saveCurrentTexts(false)">💾 Сактоо</button>
                 <button type="button" class="speech-btn done" onclick="saveCurrentTexts(true)">${v.translated ? "💾 Сактоо (Бүткөндөрдө)" : "✅ Сактап, Бүткөндөргө өткөрүү"}</button>
+                <button type="button" class="speech-btn primary" onclick="saveAndMoveToWord()">📄 Вордго өткөрүү</button>
             </div>
         </div>
     `;
@@ -1366,6 +1390,167 @@ function updateSelectionBar() {
         bar.style.display = "none";
     }
 }
+
+function toggleCurrentVideoWord() {
+    const list = getVideos();
+    const idx = list.findIndex(x => x.id === currentVideoId);
+    if (idx === -1) return;
+    list[idx].kgText = document.getElementById("speechKgText")?.value ?? list[idx].kgText;
+    list[idx].arText = document.getElementById("speechArText")?.value ?? list[idx].arText;
+    const nextWord = !list[idx].inWord;
+    list[idx].inWord = nextWord;
+    if (nextWord) list[idx].translated = true;
+    saveVideos(list);
+    showToast(nextWord ? "📄 «Ворд» бөлүмүнө өткөрүлдү" : "↩ «Которулуп бүткөндөр» бөлүмүнө кайтарылды");
+    currentVideoId = null;
+    renderVideoList();
+    if (kotoruuFilter === "word") openWordPreviewView();
+    else showWelcomeView();
+}
+
+function saveAndMoveToWord() {
+    const list = getVideos();
+    const idx = list.findIndex(x => x.id === currentVideoId);
+    if (idx === -1) return;
+    list[idx].kgText = document.getElementById("speechKgText")?.value || "";
+    list[idx].arText = document.getElementById("speechArText")?.value || "";
+    list[idx].translated = true;
+    list[idx].inWord = true;
+    saveVideos(list);
+    markDriveDoneFlag(list[idx].driveId, true);
+    showToast("📄 Сакталып, «Ворд» бөлүмүнө өткөрүлдү!");
+    currentVideoId = null;
+    renderVideoList();
+    showWelcomeView();
+}
+
+function bulkSetWord(inWordState) {
+    const list = getVideos();
+    list.forEach(v => {
+        if (selectedIds.has(v.id)) {
+            v.inWord = Boolean(inWordState);
+            if (inWordState) {
+                v.translated = true;
+                markDriveDoneFlag(v.driveId, true);
+            }
+        }
+    });
+    saveVideos(list);
+    clearSelection();
+    currentVideoId = null;
+    renderVideoList();
+    if (kotoruuFilter === "word") openWordPreviewView();
+    else showWelcomeView();
+    showToast(inWordState ? "📄 Тандалгандар «Ворд» бөлүмүнө өттү" : "↩ Тандалгандар «Ворд» бөлүмүнөн алынды");
+}
+
+function openWordPreviewView() {
+    const wordItems = getVideos().filter(v => Boolean(v.inWord));
+    document.getElementById("mainHeaderActions").style.display = "none";
+    document.getElementById("mainHeaderAvatar").textContent = "📄";
+    document.getElementById("mainTitle").textContent = "Ворд — Арабча тексттер";
+    document.getElementById("mainSubtitle").textContent = `${wordItems.length} файл даяр`;
+
+    const cardsHtml = wordItems.length
+        ? wordItems.map(v => {
+            const ar = (v.arText || "").trim();
+            return `<div class="takrir-speech-box" style="gap:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                    <b style="font-size:15px;color:var(--ink);">📁 Файл № ${escapeHTML(v.fileNumber || v.name)}</b>
+                    <div style="display:flex;gap:6px;">
+                        <button type="button" class="speech-mini-btn" onclick="openVideoItem('${v.id}')">✏️ Оңдоо</button>
+                        <button type="button" class="speech-mini-btn" onclick="removeSingleFromWord('${v.id}')">↩ Бүткөндөргө</button>
+                    </div>
+                </div>
+                <div dir="rtl" style="font-family:'Cairo',sans-serif;font-size:17px;line-height:1.8;text-align:right;white-space:pre-wrap;background:#faf9ff;border:1px solid var(--ln);border-radius:12px;padding:12px 14px;color:var(--ink);">${escapeHTML(ar || "— Арабча текст жазыла элек —")}</div>
+            </div>`;
+        }).join("")
+        : `<div class="welcome-box">
+            <div class="welcome-icon">📄</div>
+            <h2>Ворд тизмеси бош</h2>
+            <p>«Которулуп бүткөндөр» бөлүмүнөн файлдарды тандап <b>«📄 Вордго өткөрүү»</b> баскычын басыңыз.</p>
+          </div>`;
+
+    document.getElementById("messageArea").innerHTML = `
+        <div class="video-player-card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+                <b style="font-size:16px;color:var(--ink);">📄 Вордго даярдалган арабча тексттер (${wordItems.length})</b>
+                <div class="settings-muted">Word файлда оңдон солго (RTL) жалаң арабчасы сап-сап болуп сакталат.</div>
+            </div>
+            <button type="button" class="speech-btn done" onclick="downloadWordDocument()" ${wordItems.length ? "" : "disabled"}>📥 Скачать Word (.doc)</button>
+        </div>
+        ${cardsHtml}
+    `;
+}
+
+function removeSingleFromWord(id) {
+    const list = getVideos();
+    const idx = list.findIndex(x => x.id === id);
+    if (idx === -1) return;
+    list[idx].inWord = false;
+    saveVideos(list);
+    renderVideoList();
+    openWordPreviewView();
+    showToast("↩ «Которулуп бүткөндөр» бөлүмүнө кайтарылды");
+}
+
+function downloadWordDocument() {
+    const selectedWord = getVideos().filter(v => Boolean(v.inWord) && selectedIds.has(v.id));
+    const items = selectedWord.length ? selectedWord : getVideos().filter(v => Boolean(v.inWord));
+    if (!items.length) {
+        showToast("⚠️ Ворд бөлүмүндө файл жок.");
+        return;
+    }
+
+    const blocks = items.map(v => {
+        const fn = escapeHTML(v.fileNumber || v.name || "");
+        const lines = String(v.arText || "").replace(/\r\n/g, "\n").split("\n");
+        const pLines = lines.map(line => {
+            const trimmed = line.trim();
+            return trimmed
+                ? `<p dir="rtl" class="ar-line">${escapeHTML(trimmed)}</p>`
+                : `<p dir="rtl" class="ar-line">&nbsp;</p>`;
+        }).join("\n");
+        return `<div class="report-block">
+            <p dir="rtl" class="file-num">رقم الملف: ${fn}</p>
+            ${pLines}
+        </div>`;
+    }).join("\n<hr style='border:0;border-top:1px solid #cbd5e1;margin:14pt 0;'/>\n");
+
+    const docHtml = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40" dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>Которуу — Word</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->
+<style>
+@page { size: A4; margin: 2cm; }
+body { font-family: 'Traditional Arabic', 'Arial', 'Cairo', sans-serif; direction: rtl; text-align: right; color: #111827; }
+.report-block { direction: rtl; text-align: right; margin-bottom: 14pt; }
+p.file-num { direction: rtl; text-align: right; unicode-bidi: embed; font-size: 15pt; font-weight: bold; color: #1d1a45; margin: 0 0 6pt 0; }
+p.ar-line { direction: rtl; text-align: right; unicode-bidi: embed; font-size: 14pt; line-height: 1.7; margin: 0 0 4pt 0; }
+</style>
+</head>
+<body dir="rtl">
+${blocks}
+</body>
+</html>`;
+
+    const blob = new Blob(["\ufeff", docHtml], { type: "application/msword;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const today = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `Которуу_${activeCurator}_${kotoruuYear}_${today}.doc`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    showToast(`📥 Word файл жүктөлдү (${items.length} бала)`);
+}
+
 function bulkSetDone(isDone) {
     const list = getVideos();
     list.forEach(v => {
@@ -1409,7 +1594,7 @@ function copyTextarea(id) {
 }
 
 async function callGeminiApi(apiKey, requestBody) {
-    const candidates = ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+    const candidates = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash"];
     let lastErr = null;
     for (const modelName of candidates) {
         for (let attempt = 0; attempt < 2; attempt++) {
@@ -1508,7 +1693,7 @@ async function extractAudioPayload(blob, apiKey) {
             ctx = new AudioCtx();
             const arr = await blob.arrayBuffer();
             const decoded = await ctx.decodeAudioData(arr);
-            const rate = 12000;
+            const rate = 8000;
             const secs = Math.min(decoded.duration || 0, 240);
             if (secs > 0) {
                 const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(secs * rate)), rate);
@@ -1652,6 +1837,7 @@ async function startBatchTranslate(onlySelected = false) {
         } catch (e) {
             console.error("Batch translate error:", v.name, e);
             errCount++;
+            window.__lastBatchError = e?.message || "Белгисиз ката";
         }
     }
 
@@ -1660,8 +1846,10 @@ async function startBatchTranslate(onlySelected = false) {
     renderVideoList();
     if (batchStopRequested) {
         showToast(`⏹ Токтотулду. Даяр: ${okCount}, ката: ${errCount}`);
+    } else if (errCount && !okCount) {
+        showToast(`❌ Которулган жок: ${window.__lastBatchError || "Ката кетти"}`);
     } else {
-        showToast(`✅ Бүттү! Которулду: ${okCount}${errCount ? ", ката: " + errCount : ""}`);
+        showToast(`✅ Бүттү! Которулду: ${okCount}${errCount ? ", ката: " + errCount + " (" + (window.__lastBatchError || "") + ")" : ""}`);
     }
 }
 
