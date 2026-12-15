@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Которуу — Видео угуп которуу (AI & Google Drive)</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
 <style>
@@ -349,6 +350,21 @@ body.dark-mode.sidebar-collapsed #sidebarToggleBtn{background:#00a884;color:#fff
 body.dark-mode #sidebarPlusDock{background:#202c33;border-color:#33434d;}
 body.dark-mode .more-menu button{background:#202c33;color:#e9edef;}
 body.dark-mode .more-menu button:hover{background:#2a3942;}
+
+/* ---------- EXCEL ТАБЛИЦА ---------- */
+.excel-card{background:#fff;border:1px solid var(--ln);border-radius:20px;box-shadow:0 6px 20px rgba(60,40,160,.07);overflow:hidden;display:flex;flex-direction:column;flex:1;min-height:0;}
+.excel-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 16px;background:#faf9ff;border-bottom:1px solid var(--ln);}
+.excel-scroll{flex:1;min-height:0;overflow:auto;background:#fff;max-height:calc(100vh - 260px);}
+.excel-table{width:max-content;min-width:100%;border-collapse:collapse;font-size:13px;}
+.excel-table th{position:sticky;top:0;z-index:2;background:#f3f1ff;color:#4637b8;font-weight:800;padding:10px 12px;border-bottom:2px solid #ddd8fb;text-align:right;white-space:nowrap;}
+.excel-table td{padding:9px 12px;border-bottom:1px solid #f0eefa;color:var(--ink);white-space:nowrap;text-align:right;}
+.excel-table tr:hover td{background:#f8f6ff;}
+body.dark-mode .excel-card,body.dark-mode .excel-scroll{background:#202c33;border-color:#33434d;}
+body.dark-mode .excel-toolbar{background:#182229;border-color:#33434d;}
+body.dark-mode .excel-table th{background:#2a3942;color:#e9edef;border-color:#33434d;}
+body.dark-mode .excel-table td{color:#e9edef;border-color:#2a3942;}
+body.dark-mode .excel-table tr:hover td{background:#182229;}
+
 </style>
 </head>
 <body>
@@ -362,7 +378,9 @@ body.dark-mode .more-menu button:hover{background:#2a3942;}
       <button type="button" class="filter-btn active" data-filter="pending" onclick="setKotoruuFilter('pending')">🎥 Котормо видеолор <small id="countPending">0</small></button>
       <button type="button" class="filter-btn" data-filter="done" onclick="setKotoruuFilter('done')">✅ Которулуп бүткөндөр <small id="countDone">0</small></button>
       <button type="button" class="filter-btn" data-filter="word" onclick="setKotoruuFilter('word')">📄 Ворд <small id="countWord">0</small></button>
+      <button type="button" class="filter-btn" data-filter="excel" onclick="setKotoruuFilter('excel')">📊 Excel <small id="countExcel">0</small></button>
     </div>
+    <input type="file" id="kotoruuExcelInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleKotoruuExcelUpload(this)">
 
     <div class="top-right">
       <div class="year-wrap">
@@ -1090,6 +1108,7 @@ function setKotoruuFilter(filter) {
     clearSelection();
     renderVideoList();
     if (filter === "word") openWordPreviewView();
+    if (filter === "excel") openExcelTabView();
 }
 
 function updateBreadcrumb() {
@@ -1098,7 +1117,8 @@ function updateBreadcrumb() {
     const titles = {
         pending: ["Котормо видеолор", "Которула элек видеолор"],
         done: ["Которулуп бүткөндөр", "Которуусу даяр видеолор"],
-        word: ["Ворд", "Арабча тексттерди Word'го жүктөө"]
+        word: ["Ворд", "Арабча тексттерди Word'го жүктөө"],
+        excel: ["Excel", "الرقم الداخلي, бала жана каафил базасы"]
     };
     const [title, sub] = titles[kotoruuFilter] || titles.pending;
     pt.innerHTML = `${title}<small>${escapeHTML(activeCurator)} • ${kotoruuYear} • ${sub}</small>`;
@@ -1143,6 +1163,8 @@ function renderVideoList() {
     document.getElementById("countDone").textContent = doneList.length;
     const cw = document.getElementById("countWord");
     if (cw) cw.textContent = wordList.length;
+    const ce = document.getElementById("countExcel");
+    if (ce) ce.textContent = getExcelRows().length;
 
     const shown = getVisibleVideos();
 
@@ -1444,6 +1466,123 @@ function bulkSetWord(inWordState) {
     showToast(inWordState ? "📄 Тандалгандар «Ворд» бөлүмүнө өттү" : "↩ Тандалгандар «Ворд» бөлүмүнөн алынды");
 }
 
+
+function excelStorageKey() { return "kotoruu_excel_" + getScopeKey(); }
+function getExcelRows() {
+    try {
+        const arr = JSON.parse(localStorage.getItem(excelStorageKey()) || "[]");
+        return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+}
+function saveExcelRows(rows) {
+    localStorage.setItem(excelStorageKey(), JSON.stringify(rows || []));
+}
+
+function getExcelColValue(row, aliases) {
+    if (!row || typeof row !== "object") return "";
+    const keys = Object.keys(row);
+    for (const a of aliases) {
+        const found = keys.find(k => k.trim().toLowerCase() === a.toLowerCase());
+        if (found && row[found] !== undefined && row[found] !== null && String(row[found]).trim() !== "") {
+            return String(row[found]).trim();
+        }
+    }
+    return "";
+}
+
+function normalizeNumKey(val) {
+    const s = String(val || "").trim();
+    const digits = s.replace(/[^\d]/g, "");
+    return digits ? String(Number(digits)) : s.toLowerCase();
+}
+
+function findExcelMatchByFileNumber(fn) {
+    const targetRaw = String(fn || "").trim().toLowerCase();
+    const targetNum = normalizeNumKey(fn);
+    if (!targetRaw && !targetNum) return null;
+    const rows = getExcelRows();
+    for (const r of rows) {
+        const dakheli = getExcelColValue(r, ["الرقم الداخلي", "رقم داخلي", "рокму даахили", "номер", "رقم الملف", "file_number", "№ и т"]);
+        if (!dakheli) continue;
+        if (dakheli.toLowerCase() === targetRaw || (targetNum && normalizeNumKey(dakheli) === targetNum)) {
+            return {
+                internalNum: dakheli,
+                childName: getExcelColValue(r, ["اسم المكفول", "اسم اليتيم", "Ф. И. О ребенка", "баланын аты"]),
+                kafilName: getExcelColValue(r, ["اسم الكافل", "الكافل", "каафил"]),
+                gender: getExcelColValue(r, ["الجنس", "Пол", "жынысы"]),
+                raw: r
+            };
+        }
+    }
+    return null;
+}
+
+async function handleKotoruuExcelUpload(inp) {
+    const file = inp?.files?.[0];
+    if (!file) return;
+    inp.value = "";
+    if (!window.XLSX) { showToast("❌ Excel китепканасы жүктөлгөн жок."); return; }
+    try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: "array" });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+        saveExcelRows(rows);
+        renderVideoList();
+        if (kotoruuFilter === "excel") openExcelTabView();
+        showToast(`✅ Excel жүктөлдү (${rows.length} сап)`);
+    } catch (e) {
+        showToast("❌ Excel окууда ката: " + (e.message || ""));
+    }
+}
+
+function clearKotoruuExcel() {
+    if (!confirm("Excel базасын өчүрөсүзбү?")) return;
+    saveExcelRows([]);
+    renderVideoList();
+    openExcelTabView();
+    showToast("🗑 Excel базасы тазаланды");
+}
+
+function openExcelTabView() {
+    const rows = getExcelRows();
+    document.getElementById("mainHeaderActions").style.display = "none";
+    document.getElementById("mainHeaderAvatar").textContent = "📊";
+    document.getElementById("mainTitle").textContent = "Excel базасы";
+    document.getElementById("mainSubtitle").textContent = rows.length ? `${rows.length} бала жүктөлгөн` : "Excel файл жүктөлө элек";
+
+    const q = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
+    const filtered = q
+        ? rows.filter(r => Object.values(r).some(v => String(v || "").toLowerCase().includes(q)))
+        : rows;
+    const cols = rows.length ? Object.keys(rows[0]) : ["الرقم الداخلي", "اسم المكفول", "اسم الكافل", "الجنس"];
+
+    const bodyHtml = filtered.length
+        ? filtered.slice(0, 500).map(r => `<tr>${cols.map(c => `<td>${escapeHTML(r[c] ?? "")}</td>`).join("")}</tr>`).join("")
+        : `<tr><td colspan="${cols.length}" style="text-align:center;padding:28px;color:var(--ink-2);">Excel файл жүктөңүз (мисалы: الرقم الداخلي, اسم المكفول, اسم الكافل)</td></tr>`;
+
+    document.getElementById("messageArea").innerHTML = `
+        <div class="excel-card">
+            <div class="excel-toolbar">
+                <div>
+                    <b style="font-size:15px;color:var(--ink);">📊 Excel базасы (${filtered.length} сап)</b>
+                    <div class="settings-muted">«الرقم الداخلي» файл номери менен дал келсе, Word файлына баланын аты жана каафилдин аты автоматтык түрдө кошулат.</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="speech-btn done" onclick="document.getElementById('kotoruuExcelInput').click()">📥 Excel импорт</button>
+                    ${rows.length ? `<button type="button" class="speech-btn mic" onclick="clearKotoruuExcel()">🗑 Өчүрүү</button>` : ""}
+                </div>
+            </div>
+            <div class="excel-scroll">
+                <table class="excel-table">
+                    <thead><tr>${cols.map(c => `<th>${escapeHTML(c)}</th>`).join("")}</tr></thead>
+                    <tbody>${bodyHtml}</tbody>
+                </table>
+            </div>
+        </div>
+    `;
+}
+
 function openWordPreviewView() {
     const wordItems = getVideos().filter(v => Boolean(v.inWord));
     document.getElementById("mainHeaderActions").style.display = "none";
@@ -1454,15 +1593,23 @@ function openWordPreviewView() {
     const cardsHtml = wordItems.length
         ? wordItems.map(v => {
             const ar = (v.arText || "").trim();
+            const ex = findExcelMatchByFileNumber(v.fileNumber);
+            const num = ex?.internalNum || v.fileNumber || v.name;
+            const headLine = ex?.childName ? `${num} - ${ex.childName}` : `${num}`;
+            const kafilLine = ex?.kafilName || "";
             return `<div class="takrir-speech-box" style="gap:8px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                    <b style="font-size:15px;color:var(--ink);">📁 Файл № ${escapeHTML(v.fileNumber || v.name)}</b>
+                    <b style="font-size:14.5px;color:var(--ink);">${ex ? "✅ Excel дал келди" : "⚠️ Excel'ден табылган жок"} • № ${escapeHTML(num)}</b>
                     <div style="display:flex;gap:6px;">
                         <button type="button" class="speech-mini-btn" onclick="openVideoItem('${v.id}')">✏️ Оңдоо</button>
                         <button type="button" class="speech-mini-btn" onclick="removeSingleFromWord('${v.id}')">↩ Бүткөндөргө</button>
                     </div>
                 </div>
-                <div dir="rtl" style="font-family:'Cairo',sans-serif;font-size:17px;line-height:1.8;text-align:right;white-space:pre-wrap;background:#faf9ff;border:1px solid var(--ln);border-radius:12px;padding:12px 14px;color:var(--ink);">${escapeHTML(ar || "— Арабча текст жазыла элек —")}</div>
+                <div dir="rtl" style="font-family:'Cairo',sans-serif;font-size:17px;line-height:1.8;text-align:right;white-space:pre-wrap;background:#faf9ff;border:1px solid var(--ln);border-radius:12px;padding:14px 16px;color:var(--ink);">
+                    <div style="font-weight:700;">${escapeHTML(headLine)}</div>
+                    ${kafilLine ? `<div style="margin-bottom:10px;">${escapeHTML(kafilLine)}</div>` : `<div style="margin-bottom:10px;"></div>`}
+                    <div>${escapeHTML(ar || "— Арабча текст жазыла элек —")}</div>
+                </div>
             </div>`;
         }).join("")
         : `<div class="welcome-box">
@@ -1503,7 +1650,10 @@ function downloadWordDocument() {
     }
 
     const blocks = items.map(v => {
-        const fn = escapeHTML(v.fileNumber || v.name || "");
+        const ex = findExcelMatchByFileNumber(v.fileNumber);
+        const num = ex?.internalNum || v.fileNumber || v.name || "";
+        const headLine = ex?.childName ? `${num} - ${ex.childName}` : `${num}`;
+        const kafilLine = ex?.kafilName || "";
         const lines = String(v.arText || "").replace(/\r\n/g, "\n").split("\n");
         const pLines = lines.map(line => {
             const trimmed = line.trim();
@@ -1512,10 +1662,12 @@ function downloadWordDocument() {
                 : `<p dir="rtl" class="ar-line">&nbsp;</p>`;
         }).join("\n");
         return `<div class="report-block">
-            <p dir="rtl" class="file-num">رقم الملف: ${fn}</p>
+            <p dir="rtl" class="file-num">${escapeHTML(headLine)}</p>
+            ${kafilLine ? `<p dir="rtl" class="kafil-line">${escapeHTML(kafilLine)}</p>` : ""}
+            <p dir="rtl" class="ar-line">&nbsp;</p>
             ${pLines}
         </div>`;
-    }).join("\n<hr style='border:0;border-top:1px solid #cbd5e1;margin:14pt 0;'/>\n");
+    }).join("\n<p dir='rtl' class='ar-line'>&nbsp;</p>\n");
 
     const docHtml = `<!DOCTYPE html>
 <html xmlns:o="urn:schemas-microsoft-com:office:office"
@@ -1529,7 +1681,8 @@ function downloadWordDocument() {
 @page { size: A4; margin: 2cm; }
 body { font-family: 'Traditional Arabic', 'Arial', 'Cairo', sans-serif; direction: rtl; text-align: right; color: #111827; }
 .report-block { direction: rtl; text-align: right; margin-bottom: 14pt; }
-p.file-num { direction: rtl; text-align: right; unicode-bidi: embed; font-size: 15pt; font-weight: bold; color: #1d1a45; margin: 0 0 6pt 0; }
+p.file-num { direction: rtl; text-align: right; unicode-bidi: embed; font-size: 14pt; font-weight: normal; color: #111827; margin: 0 0 2pt 0; }
+p.kafil-line { direction: rtl; text-align: right; unicode-bidi: embed; font-size: 14pt; color: #111827; margin: 0 0 4pt 0; }
 p.ar-line { direction: rtl; text-align: right; unicode-bidi: embed; font-size: 14pt; line-height: 1.7; margin: 0 0 4pt 0; }
 </style>
 </head>
@@ -1724,8 +1877,9 @@ async function runGeminiTranslationForVideo(videoObj, blob, statusCb) {
     const mediaPart = await extractAudioPayload(blob, apiKey);
     if (statusCb) statusCb("⏳ AI баланын сөзүн угуп, кыргызча жазып, арабча которуп жатат...");
 
+    const exMatch = findExcelMatchByFileNumber(videoObj?.fileNumber);
     const prompt = `Бул аудио/видео жазуудан баланын сүйлөгөн сөздөрүн (кыргызча, орусча же арабча) өтө кылдат угуп, так текстке түшүр.
-Файл номери: ${videoObj?.fileNumber || ""}.
+Файл номери: ${videoObj?.fileNumber || ""}. ${exMatch?.gender ? "Баланын жынысы: " + exMatch.gender + "." : ""} ${exMatch?.childName ? "Баланын аты: " + exMatch.childName + "." : ""} ${exMatch?.kafilName ? "Каафилдин аты: " + exMatch.kafilName + "." : ""}
 ТАПШЫРМА:
 1. "kyrgyz": Бала эмне деп сүйлөгөнүн кыргыз тилинде так, катасыз, түшүнүктүү кылып жаз.
 2. "arabic": Ошол сөздү жетим баланын отчётуна ылайык сабаттуу, табигый, көркөм араб тилине котор.
