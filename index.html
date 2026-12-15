@@ -890,8 +890,7 @@ function chooseDriveFolder(id, name) {
    DRIVE СИНХРОНДОО, ЖҮКТӨӨ ЖАНА БӨЛҮҮ (КОТОРМО vs БҮТКӨН)
 ========================================================= */
 function extractFileNumber(name) {
-    const m = String(name || "").match(/\d{2,}/);
-    return m ? m[0] : String(name || "").replace(/\.[^/.]+$/, "");
+    return String(name || "").replace(/\.[^/.]+$/, "").trim();
 }
 
 async function syncVideosFromDrive() {
@@ -1021,6 +1020,15 @@ async function submitVideoUpload() {
             });
             if (!res.ok) throw new Error("Drive жүктөө катасы (" + res.status + ")");
             const uploaded = await res.json();
+
+            // Башка аккаунттарда «Доступ ограничен» чыкпашы үчүн шилтеме аркылуу көрүүгө уруксат берүү
+            try {
+                await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(uploaded.id)}/permissions`, {
+                    method: "POST",
+                    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+                    body: JSON.stringify({ role: "reader", type: "anyone" })
+                });
+            } catch (e) {}
 
             list.unshift({
                 id: "vid_" + uploaded.id,
@@ -1153,15 +1161,19 @@ function openVideoItem(id) {
         hdrDoneBtn.classList.toggle("reopen", Boolean(v.translated));
     }
 
-    const previewUrl = `https://drive.google.com/file/d/${encodeURIComponent(v.driveId)}/preview`;
+    const authUserParam = currentUser?.email ? `?authuser=${encodeURIComponent(currentUser.email)}` : "";
+    const driveOpenUrl = `https://drive.google.com/file/d/${encodeURIComponent(v.driveId)}/view${authUserParam}`;
     document.getElementById("messageArea").innerHTML = `
         <div class="video-player-card">
-            <div class="video-frame-wrap">
-                <iframe src="${previewUrl}" allow="autoplay; fullscreen" allowfullscreen></iframe>
+            <div class="video-frame-wrap" id="videoFrameWrap">
+                <div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#e2e8f0;gap:10px;padding:16px;text-align:center;">
+                    <div id="videoLoadMsg" style="font-size:13.5px;font-weight:700;">⏳ Видео Google Drive'дан жүктөлүүдө...</div>
+                    <button type="button" class="speech-btn primary" onclick="loadAuthenticatedVideoPlayer('${v.driveId}')">▶ Видеону ойнотуу</button>
+                </div>
             </div>
             <div class="video-meta-bar">
                 <span class="settings-muted">📁 ${escapeHTML(v.name)}</span>
-                <a href="${escapeHTML(v.webViewLink)}" target="_blank" rel="noopener">↗ Google Drive'дан ачуу</a>
+                <a href="${escapeHTML(driveOpenUrl)}" target="_blank" rel="noopener">↗ Google Drive'дан ачуу</a>
             </div>
         </div>
 
@@ -1200,6 +1212,39 @@ function openVideoItem(id) {
             </div>
         </div>
     `;
+    loadAuthenticatedVideoPlayer(v.driveId);
+}
+
+window.__videoBlobCache = window.__videoBlobCache || {};
+async function loadAuthenticatedVideoPlayer(driveId) {
+    const wrap = document.getElementById("videoFrameWrap");
+    if (!wrap || !driveId) return;
+    if (window.__videoBlobCache[driveId]) {
+        wrap.innerHTML = `<video src="${window.__videoBlobCache[driveId]}" controls playsinline style="width:100%;height:100%;background:#000;"></video>`;
+        return;
+    }
+    try {
+        const token = await ensureDriveToken(false);
+        const msg = document.getElementById("videoLoadMsg");
+        if (msg) msg.textContent = "⏳ Видео жүктөлүп жатат...";
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveId)}?alt=media`, {
+            headers: { Authorization: "Bearer " + token }
+        });
+        if (!res.ok) throw new Error("Drive катасы (" + res.status + ")");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        window.__videoBlobCache[driveId] = url;
+        const currentWrap = document.getElementById("videoFrameWrap");
+        if (currentWrap) {
+            currentWrap.innerHTML = `<video src="${url}" controls playsinline style="width:100%;height:100%;background:#000;"></video>`;
+        }
+    } catch (e) {
+        const previewUrl = `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview`;
+        const currentWrap = document.getElementById("videoFrameWrap");
+        if (currentWrap) {
+            currentWrap.innerHTML = `<iframe src="${previewUrl}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+        }
+    }
 }
 
 function closeMobileVideo() {
