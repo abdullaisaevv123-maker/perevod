@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Которуу — Видео угуп которуу (AI & Google Drive)</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;padding:0;}
+:root{
+    --ink:#1d1a45;--ink-2:#5f5c85;--brand:#5b4bdb;--brand-2:#8273f2;--mint:#18b89a;--peach:#ff9a62;
+    --soft:#f4f2ff;--ln:#e6e3f5;--ok:#12906f;--video:#8b3fe0;--danger:#dc2626;
+    --shadow:0 12px 34px rgba(60,40,160,.13);
+}
+body{
+    font-family:'Golos Text',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;
+    font-feature-settings:'tnum' 1,'lnum' 1;
+    -webkit-font-smoothing:antialiased;
+    display:flex;flex-direction:column;overflow:hidden;
+    color:var(--ink);
+    background:
+        radial-gradient(900px 600px at 0% 0%,#e6e1ff,transparent 60%),
+        radial-gradient(800px 600px at 100% 8%,#d6f5ec,transparent 60%),
+        radial-gradient(900px 700px at 60% 112%,#ffeadb,transparent 60%),#f6f5ff;
+}
+button,input,textarea,select{font-family:inherit;}
+button{cursor:pointer;}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px;}
+
+#qrSectionWrapper{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;}
+#app{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;}
+.app-shell{width:100%;flex:1;min-height:0;display:flex;background:transparent;transition:gap .22s ease;}
+
+/* ---------- ЖОГОРКУ ПАНЕЛЬ ---------- */
+#osTitlebar{
+    min-height:60px;margin:12px 16px 0;padding:8px 14px;display:flex;align-items:center;gap:10px;
+    background:rgba(255,255,255,.88);backdrop-filter:blur(10px);
+    border:1px solid var(--ln);border-radius:20px;box-shadow:var(--shadow);
+    position:relative;z-index:20;flex-wrap:wrap;
+}
+#sidebarToggleBtn{
+    width:36px;height:36px;border:1.5px solid var(--ln);border-radius:12px;
+    background:var(--soft);color:var(--brand);
+    display:inline-flex;align-items:center;justify-content:center;
+    font-size:17px;font-weight:800;padding:0;flex-shrink:0;
+    transition:background .15s,color .15s,border-color .15s,transform .12s;
+}
+#sidebarToggleBtn:hover{background:#e7e3ff;border-color:var(--brand-2);}
+#sidebarToggleBtn:active{transform:scale(.94);}
+body.sidebar-collapsed #sidebarToggleBtn{
+    background:linear-gradient(135deg,var(--brand),var(--brand-2));
+    color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(91,75,219,.32);
+}
+.os-title{display:flex;align-items:center;gap:10px;white-space:nowrap;flex-shrink:0;}
+.os-logo{
+    width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:18px;
+    background:linear-gradient(135deg,var(--brand),var(--mint));box-shadow:0 6px 16px rgba(91,75,219,.35);
+}
+.os-logo::after{content:'К';}
+.os-title b{font-size:18px;font-weight:800;letter-spacing:-.3px;color:var(--ink);}
+
+#fileFilters{
+    display:flex;gap:4px;padding:4px;margin:0 auto 0 6px;
+    background:var(--soft);border-radius:15px;flex-wrap:wrap;align-items:center;
+}
+.filter-btn{
+    display:inline-flex;align-items:center;gap:7px;background:transparent;border:0;color:var(--ink-2);
+    border-radius:11px;padding:8px 14px;font-size:13px;font-weight:700;
+    transition:background .15s,color .15s;white-space:nowrap;
+}
+.filter-btn:hover{background:rgba(91,75,219,.09);color:var(--brand);}
+.filter-btn small{background:rgba(91,75,219,.12);color:var(--brand);border-radius:99px;padding:1px 7px;font-size:11px;font-weight:800;}
+.filter-btn.active{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;box-shadow:0 6px 16px rgba(91,75,219,.35);}
+.filter-btn.active small{background:rgba(255,255,255,.25);color:#fff;}
+
+.top-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.year-wrap{position:relative;display:inline-flex;align-items:center;gap:6px;}
+.profile-year{color:var(--brand);background:var(--soft);font-size:13px;padding:7px 13px;border-radius:11px;font-weight:800;border:0;}
+.profile-year:hover{background:#e7e3ff;}
+.year-menu{position:absolute;top:calc(100% + 8px);left:0;z-index:10001;background:#fff;border:1px solid var(--ln);border-radius:14px;box-shadow:var(--shadow);padding:8px;min-width:140px;display:none;}
+.year-title{font-size:12px;color:var(--ink-2);padding:6px 12px 4px;font-weight:700;}
+.year-menu button{display:block;width:100%;border:0;background:transparent;text-align:left;padding:9px 12px;border-radius:9px;font-weight:700;color:var(--ink);}
+.year-menu button:hover{background:var(--soft);color:var(--brand);}
+
+#curatorControls{display:inline-flex;align-items:center;gap:5px;}
+#curatorSelect{border:1.5px solid var(--ln);border-radius:11px;background:#fff;color:var(--ink);font-size:13px;padding:6px 10px;font-weight:700;max-width:140px;}
+#addCuratorBtn{border:1.5px solid var(--ln);border-radius:11px;background:var(--soft);color:var(--brand);font-size:14px;font-weight:800;width:32px;height:32px;display:inline-grid;place-items:center;padding:0;}
+#addCuratorBtn:hover{background:#e7e3ff;}
+.circle-btn{width:36px;height:36px;border:0;border-radius:11px;background:var(--soft);color:var(--ink-2);font-size:20px;display:inline-flex;align-items:center;justify-content:center;}
+.circle-btn:hover{background:#e7e3ff;color:var(--brand);}
+
+.more-menu{
+    position:fixed;display:none;top:78px;right:22px;z-index:5000;min-width:210px;
+    background:#fff;border-radius:16px;border:1px solid var(--ln);overflow:hidden;box-shadow:var(--shadow);
+}
+.more-menu button{display:block;width:100%;border:0;background:#fff;color:var(--ink);padding:13px 17px;text-align:left;font-size:14px;font-weight:600;}
+.more-menu button:hover{background:var(--soft);color:var(--brand);}
+
+/* ---------- ЭКИ КОЛОННА ---------- */
+.sidebar{
+    width:380px;min-width:300px;height:100%;display:flex;flex-direction:column;position:relative;
+    background:rgba(255,255,255,.9);transition:width .22s ease,min-width .22s ease,opacity .18s ease,border-width .22s ease;
+}
+.main{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;background:#fff;position:relative;}
+@media (min-width:851px){
+    .app-shell{padding:14px 16px 16px;gap:16px;}
+    .sidebar{border-radius:24px;border:1px solid var(--ln);box-shadow:var(--shadow);overflow:hidden;}
+    .main{border-radius:24px;border:1px solid var(--ln);box-shadow:var(--shadow);overflow:hidden;}
+}
+@media (max-width:850px){
+    #osTitlebar{margin:0;border-radius:0;border-width:0 0 1px;}
+    #fileFilters{margin:0;width:100%;overflow-x:auto;flex-wrap:nowrap;}
+    .sidebar{width:100%;min-width:0;}
+    .app-shell.mobile-chat-open .sidebar{display:none;}
+    .app-shell:not(.mobile-chat-open) .main{display:none;}
+    .mobile-back{display:inline-flex!important;width:auto!important;padding:0 12px!important;font-size:13px!important;font-weight:700;}
+}
+body.sidebar-collapsed .sidebar{
+    width:0!important;min-width:0!important;padding:0!important;margin:0!important;
+    border-width:0!important;box-shadow:none!important;opacity:0!important;
+    pointer-events:none!important;overflow:hidden!important;
+}
+body.sidebar-collapsed .app-shell{gap:0!important;}
+
+#panelTitle{padding:16px 20px 2px;font-size:20px;font-weight:800;letter-spacing:-.3px;color:var(--ink);}
+#panelTitle small{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin-top:2px;letter-spacing:0;}
+
+.search-area{padding:10px 16px 8px;display:flex;gap:8px;align-items:center;}
+.search-box{
+    flex:1;min-width:0;height:40px;font-size:14px;background:var(--soft);
+    border:1.5px solid transparent;border-radius:14px;padding:0 14px;outline:none;color:var(--ink);
+}
+.search-box:focus{background:#fff;border-color:var(--brand);box-shadow:0 0 0 4px rgba(91,75,219,.12);}
+
+.chat-list{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 14px 14px;}
+.chat-list::-webkit-scrollbar,.message-area::-webkit-scrollbar{width:8px;height:8px;}
+.chat-list::-webkit-scrollbar-thumb,.message-area::-webkit-scrollbar-thumb{background:#c8c2ee;border-radius:20px;}
+
+.chat-item{
+    width:100%;min-height:78px;display:flex;align-items:center;gap:10px;padding:11px 13px;
+    border:1.5px solid var(--ln);border-radius:18px;margin-bottom:10px;background:#fff;
+    color:var(--ink);text-align:left;user-select:none;
+    transition:border-color .15s,box-shadow .15s,transform .12s;
+}
+.chat-item:hover{border-color:#cfc8f7;box-shadow:0 8px 20px rgba(91,75,219,.12);transform:translateY(-1px);}
+.chat-item.active{border-color:var(--brand);background:linear-gradient(180deg,#fff,#f6f4ff);box-shadow:0 0 0 4px rgba(91,75,219,.12);}
+.chat-item.selected-row{background:#fff1e6!important;outline:2px solid var(--peach);outline-offset:-2px;}
+
+.chat-avatar{
+    width:50px;min-width:50px;height:50px;border-radius:16px;
+    background:var(--soft);color:var(--brand);display:flex;align-items:center;justify-content:center;
+    font-size:13.5px;font-weight:800;text-align:center;padding:4px;word-break:break-all;line-height:1.05;
+}
+.chat-avatar.done-avatar{
+    background:linear-gradient(135deg,var(--ok),var(--mint));color:#fff;
+    box-shadow:0 8px 18px rgba(18,144,111,.28);
+}
+.chat-body{min-width:0;flex:1;}
+.chat-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.chat-name{font-size:15px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.chat-time{font-size:11px;color:var(--ink-2);font-weight:700;white-space:nowrap;}
+.chat-preview{margin-top:3px;color:var(--ink-2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+.row-right-controls{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;margin-left:auto;}
+.row-circle-check{
+    width:26px;height:26px;border-radius:50%;border:2px solid #94a3b8;background:#fff;color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;padding:0;
+}
+.row-circle-check.checked{border-color:var(--brand);background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;}
+.row-trash-btn{width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:var(--danger);font-size:15px;display:inline-flex;align-items:center;justify-content:center;padding:0;}
+.row-trash-btn:hover{background:#fee2e2;}
+
+#sidebarPlusDock{
+    display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 16px;
+    background:rgba(255,255,255,.92);border-top:1px solid var(--ln);min-height:66px;
+}
+#sidebarPlusDock .plus-hint{font-size:12px;color:var(--ink-2);margin-right:auto;font-weight:600;}
+#floatingPlus{
+    width:46px;height:46px;font-size:26px;border-radius:50%;border:0;color:#fff;
+    background:linear-gradient(135deg,var(--brand),var(--brand-2));
+    box-shadow:0 8px 20px rgba(91,75,219,.35);display:flex;align-items:center;justify-content:center;
+}
+#floatingPlus:hover{filter:brightness(1.07);}
+
+.selection-bar{
+    position:fixed;z-index:10000;left:50%;top:76px;transform:translateX(-50%);
+    display:none;align-items:center;gap:7px;padding:8px 14px;border-radius:16px;
+    background:var(--ink);color:#fff;box-shadow:0 14px 36px rgba(29,26,69,.4);font-size:13px;flex-wrap:wrap;
+}
+.selection-bar button{border:0;border-radius:10px;padding:7px 12px;background:var(--brand);color:#fff;font-weight:700;}
+.selection-bar button.sel-done-btn{background:var(--ok);}
+.selection-bar button.sel-del-btn{background:var(--danger);}
+.selection-bar button.sel-close-btn{background:#54656f;}
+
+/* ---------- ОҢ ЖАК: НЕГИЗГИ АЙМАК ---------- */
+.main-header{
+    height:76px;min-height:76px;background:#fff;border-bottom:1px solid var(--ln);
+    display:flex;align-items:center;padding:10px 24px;gap:12px;
+}
+.main-header-avatar{
+    width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#efeaff,#e1f8f1);
+    display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:var(--brand);flex-shrink:0;
+}
+.main-title-wrap{min-width:0;flex:1;}
+.main-title{font-size:19px;font-weight:800;color:var(--ink);letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.main-subtitle{color:var(--ink-2);font-size:12px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.main-header-actions{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.header-pill-btn{
+    border:0;border-radius:11px;padding:8px 13px;font-size:12.5px;font-weight:700;
+    color:#fff;background:linear-gradient(135deg,var(--ok),var(--mint));
+    box-shadow:0 4px 12px rgba(18,144,111,.25);white-space:nowrap;
+}
+.header-pill-btn.reopen{background:linear-gradient(135deg,var(--peach),#f27a3a);box-shadow:0 4px 12px rgba(242,122,58,.25);}
+.header-icon-btn{
+    width:36px;height:36px;border:1px solid var(--ln);border-radius:11px;background:var(--soft);color:var(--brand);
+    font-size:16px;display:inline-flex;align-items:center;justify-content:center;
+}
+.header-icon-btn:hover{background:#e7e3ff;}
+
+.message-area{
+    flex:1;overflow-y:auto;overflow-x:hidden;padding:20px;display:flex;flex-direction:column;gap:14px;
+    background:#faf9ff;position:relative;
+}
+.welcome-box{
+    width:min(620px,100%);margin:auto;text-align:center;background:#fff;
+    border:2px dashed #d6d0f7;border-radius:22px;padding:34px 26px;color:var(--ink-2);
+}
+.welcome-icon{font-size:52px;}
+.welcome-box h2{color:var(--ink);margin:12px 0 8px;}
+.welcome-box p{line-height:1.6;margin:6px 0;}
+
+.video-player-card{
+    background:#fff;border:1px solid var(--ln);border-radius:20px;padding:14px;
+    box-shadow:0 6px 20px rgba(60,40,160,.07);
+}
+.video-frame-wrap{
+    width:100%;aspect-ratio:16/9;max-height:380px;background:#0f172a;border-radius:14px;overflow:hidden;
+}
+.video-frame-wrap iframe,.video-frame-wrap video{width:100%;height:100%;border:0;display:block;object-fit:contain;}
+.video-meta-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;}
+.video-meta-bar a{color:var(--brand);font-weight:700;font-size:13px;text-decoration:none;}
+.video-meta-bar a:hover{text-decoration:underline;}
+
+/* ---------- АУДИО УГУП КОТОРУУ БЛОГУ ---------- */
+.takrir-speech-box{
+    background:#fff;border:1px solid var(--ln);border-radius:20px;padding:16px;
+    box-shadow:0 6px 20px rgba(60,40,160,.07);display:flex;flex-direction:column;gap:12px;
+}
+.takrir-speech-box.speech-expanded{
+    position:fixed!important;inset:16px!important;z-index:10005!important;
+    margin:0!important;border-radius:22px!important;overflow-y:auto!important;
+    box-shadow:0 24px 60px rgba(15,23,42,.35)!important;
+}
+.speech-box-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.speech-box-title{font-size:15px;font-weight:800;color:var(--ink);display:flex;align-items:center;gap:8px;}
+.speech-box-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.speech-btn{
+    border:0;border-radius:10px;padding:8px 13px;font-size:12.5px;font-weight:700;
+    display:inline-flex;align-items:center;gap:6px;transition:filter .15s,transform .1s;
+}
+.speech-btn:hover{filter:brightness(1.06);}
+.speech-btn:active{transform:scale(.97);}
+.speech-btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;}
+.speech-btn.mic{background:#eef2ff;color:var(--brand);border:1px solid #d5d0fb;}
+.speech-btn.mic.recording{background:#dc2626;color:#fff;border-color:#dc2626;}
+.speech-btn.file{background:var(--soft);color:var(--ink);border:1px solid var(--ln);}
+.speech-btn.expand{background:#f1f5f9;color:var(--ink);}
+.speech-btn.done{background:linear-gradient(135deg,var(--ok),var(--mint));color:#fff;}
+.speech-btn.save{background:#0284c7;color:#fff;}
+
+.speech-status{font-size:12.5px;font-weight:700;color:var(--ink-2);padding:8px 12px;border-radius:11px;background:var(--soft);}
+.speech-status.err{background:#fef2f2;color:#dc2626;}
+
+.speech-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+@media (max-width:900px){.speech-cols{grid-template-columns:1fr;}}
+.speech-field{display:flex;flex-direction:column;gap:6px;}
+.speech-field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:800;color:var(--ink-2);}
+.speech-mini-btn{border:1px solid var(--ln);background:var(--soft);color:var(--brand);border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:700;}
+.speech-mini-btn:hover{background:#e7e3ff;}
+.speech-textarea{
+    width:100%;min-height:130px;padding:12px;border:1.5px solid var(--ln);border-radius:14px;
+    font-size:14px;line-height:1.55;resize:vertical;outline:none;background:#faf9ff;color:var(--ink);
+}
+.speech-textarea:focus{background:#fff;border-color:var(--brand);box-shadow:0 0 0 3px rgba(91,75,219,.12);}
+.speech-textarea.ar{font-family:'Cairo',sans-serif;font-size:16px;direction:rtl;text-align:right;}
+.takrir-speech-box.speech-expanded .speech-textarea{min-height:280px;}
+
+/* ---------- МОДАЛДАР & КУРАТОР ---------- */
+.modal-overlay{position:fixed;inset:0;z-index:8000;display:none;align-items:center;justify-content:center;padding:15px;background:rgba(29,26,69,.55);backdrop-filter:blur(5px);}
+.modal{width:min(520px,96vw);max-height:90vh;overflow:auto;background:#fff;border-radius:24px;border:1px solid var(--ln);padding:24px;box-shadow:0 30px 80px rgba(29,26,69,.35);}
+.modal h2{margin:0 0 8px;color:var(--ink);}
+.modal p{color:var(--ink-2);}
+.modal input[type=text],.modal input[type=password],.modal textarea{width:100%;padding:11px 13px;border:1.5px solid var(--ln);border-radius:12px;outline:none;font-size:14px;background:#faf9ff;color:var(--ink);}
+.modal input:focus,.modal textarea:focus{background:#fff;border-color:var(--brand);}
+.modal-actions{display:flex;gap:10px;margin-top:16px;}
+.modal-actions button{flex:1;border:0;border-radius:11px;padding:12px;font-weight:700;}
+.btn-cancel{background:#e5e7eb;color:#111827;}
+.btn-green{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;}
+
+.settings-item{border:1px solid var(--ln);border-radius:15px;padding:15px;margin-top:12px;background:#faf9ff;}
+.settings-item h3{margin:0 0 6px;font-size:15px;color:var(--ink);}
+.settings-muted{color:var(--ink-2);font-size:12.5px;line-height:1.5;}
+.settings-button{margin-top:10px;border:0;background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;padding:10px 14px;border-radius:10px;font-weight:700;font-size:13px;}
+.settings-button.secondary{background:#e2e8f0;color:#1e293b;}
+
+.folder-list{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;margin-top:10px;}
+.folder-row{display:flex;align-items:center;justify-content:space-between;padding:10px 13px;border:1.5px solid var(--ln);border-radius:12px;background:#fff;cursor:pointer;font-weight:700;}
+.folder-row:hover{border-color:var(--brand);background:var(--soft);}
+
+#curatorBackdrop{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:9998;display:none;}
+#curatorManager{
+    position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9999;display:none;
+    width:min(420px,92vw);max-height:80vh;overflow:auto;background:#fff;border:1px solid var(--ln);
+    border-radius:20px;padding:18px;box-shadow:var(--shadow);
+}
+.curator-modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.curator-close-x{border:0;background:var(--soft);color:var(--ink);width:30px;height:30px;border-radius:50%;font-weight:800;}
+.curator-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border:1px solid var(--ln);border-radius:12px;margin-bottom:7px;background:#faf9ff;}
+.curator-row-name{font-weight:700;font-size:14px;}
+.curator-row-actions{display:flex;gap:6px;}
+.curator-pick-btn{border:0;border-radius:8px;padding:5px 10px;background:var(--brand);color:#fff;font-size:12px;font-weight:700;}
+.curator-del-btn{border:0;border-radius:8px;padding:5px 10px;background:#fee2e2;color:#dc2626;font-size:12px;font-weight:700;}
+.curator-add-action{width:100%;margin-top:10px;border:0;border-radius:11px;padding:10px;background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;font-weight:700;}
+
+.toast{
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:12000;
+    display:none;padding:11px 18px;border-radius:14px;background:var(--ink);color:#fff;
+    font-size:13.5px;font-weight:700;box-shadow:0 14px 36px rgba(29,26,69,.4);
+}
+
+/* ---------- ТҮНКҮ РЕЖИМ ---------- */
+body.dark-mode{background:#0b141a;color:#e9edef;}
+body.dark-mode #osTitlebar,body.dark-mode .sidebar,body.dark-mode .main,body.dark-mode .main-header,
+body.dark-mode .video-player-card,body.dark-mode .takrir-speech-box,body.dark-mode .modal,
+body.dark-mode .more-menu,body.dark-mode .year-menu,body.dark-mode #curatorManager{
+    background:#202c33;border-color:#33434d;color:#e9edef;
+}
+body.dark-mode .message-area,body.dark-mode .welcome-box,body.dark-mode .settings-item,
+body.dark-mode .speech-textarea,body.dark-mode .modal input,body.dark-mode .curator-row,body.dark-mode .folder-row{
+    background:#111b21;border-color:#33434d;color:#e9edef;
+}
+body.dark-mode #fileFilters,body.dark-mode .search-box,body.dark-mode .speech-status{background:#111b21;color:#e9edef;}
+body.dark-mode .chat-item{background:#182229;border-color:#2a3942;color:#e9edef;}
+body.dark-mode .chat-item.active{background:#202c33;border-color:#00a884;}
+body.dark-mode .chat-name,body.dark-mode #panelTitle,body.dark-mode .main-title,body.dark-mode .os-title b{color:#e9edef;}
+body.dark-mode .chat-preview,body.dark-mode .chat-time,body.dark-mode #panelTitle small,body.dark-mode .main-subtitle,body.dark-mode .settings-muted{color:#8696a0;}
+body.dark-mode .filter-btn{color:#aebac1;}
+body.dark-mode .filter-btn.active{background:#00a884;color:#fff;}
+body.dark-mode .profile-year,body.dark-mode .circle-btn,body.dark-mode #addCuratorBtn,body.dark-mode #curatorSelect,body.dark-mode #sidebarToggleBtn{
+    background:#2a3942;color:#e9edef;border-color:#33434d;
+}
+body.dark-mode.sidebar-collapsed #sidebarToggleBtn{background:#00a884;color:#fff;}
+body.dark-mode #sidebarPlusDock{background:#202c33;border-color:#33434d;}
+body.dark-mode .more-menu button{background:#202c33;color:#e9edef;}
+body.dark-mode .more-menu button:hover{background:#2a3942;}
+</style>
+</head>
+<body>
+
+<div id="qrSectionWrapper">
+  <div id="osTitlebar">
+    <button type="button" id="sidebarToggleBtn" title="Сол тизмени жашыруу" onclick="toggleKotoruuSidebar()" aria-label="Тизмени жашыруу/ачуу">☰</button>
+    <div class="os-title"><span class="os-logo"></span><b>Которуу</b></div>
+
+    <div id="fileFilters">
+      <button type="button" class="filter-btn active" data-filter="pending" onclick="setKotoruuFilter('pending')">🎥 Котормо видеолор <small id="countPending">0</small></button>
+      <button type="button" class="filter-btn" data-filter="done" onclick="setKotoruuFilter('done')">✅ Которулуп бүткөндөр <small id="countDone">0</small></button>
+    </div>
+
+    <div class="top-right">
+      <div class="year-wrap">
+        <button id="userYear" class="profile-year" type="button" onclick="event.stopPropagation();toggleYearMenu()">2027</button>
+        <div id="yearMenu" class="year-menu">
+          <div class="year-title">Жылды тандаңыз</div>
+          <button type="button" onclick="selectKotoruuYear(2026)">2026</button>
+          <button type="button" onclick="selectKotoruuYear(2027)">2027</button>
+          <button type="button" onclick="selectKotoruuYear(2028)">2028</button>
+          <button type="button" onclick="selectKotoruuYear(2029)">2029</button>
+        </div>
+        <span id="curatorControls">
+          <select id="curatorSelect" title="Кураторлор" onchange="onCuratorChange(this.value)"></select>
+          <button id="addCuratorBtn" type="button" title="Куратор кошуу" onclick="openCuratorManager()">＋</button>
+        </span>
+      </div>
+      <button class="circle-btn" title="Меню" onclick="toggleMoreMenu()">⋮</button>
+    </div>
+  </div>
+
+  <div id="app">
+    <div class="app-shell" id="appShell">
+      <aside class="sidebar">
+        <div id="panelTitle">Котормо видеолор</div>
+        <div class="search-area">
+          <input id="searchInput" class="search-box" type="text" placeholder="🔎 Файл номерин же атын издөө..." oninput="renderVideoList()">
+        </div>
+        <div id="chatList" class="chat-list"></div>
+        <div id="sidebarPlusDock">
+          <span class="plus-hint">Жаңы видео кошуу (Google Drive)</span>
+          <button id="floatingPlus" type="button" title="Видео кошуу" onclick="openUploadModal()">＋</button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="main-header">
+          <button type="button" class="circle-btn mobile-back" onclick="closeMobileVideo()" style="display:none">← Артка</button>
+          <div id="mainHeaderAvatar" class="main-header-avatar">🎥</div>
+          <div class="main-title-wrap">
+            <div id="mainTitle" class="main-title">Которуу</div>
+            <div id="mainSubtitle" class="main-subtitle">Сол жактан видеону тандаңыз</div>
+          </div>
+          <div class="main-header-actions" id="mainHeaderActions" style="display:none">
+            <button type="button" class="header-pill-btn" id="toggleDoneHeaderBtn" onclick="toggleCurrentVideoDone()">✅ Которулуп бүттү</button>
+            <button type="button" class="header-icon-btn" title="Google Drive шилтемесин көчүрүү" onclick="copyCurrentDriveLink()">🔗</button>
+            <button type="button" class="header-icon-btn" title="Өчүрүү" onclick="deleteCurrentVideo()">🗑</button>
+          </div>
+        </header>
+
+        <section id="messageArea" class="message-area">
+          <div class="welcome-box">
+            <div class="welcome-icon">🎙️</div>
+            <h2>Видео угуп которуу</h2>
+            <p><b>«Котормо видеолор»</b> бөлүмүнөн видео тандап, AI аркылуу кыргызча угуп, арабчага которуңуз.</p>
+            <p>Которулуп бүткөндөн кийин <b>«✅ Которулуп бүттү»</b> баскычын бассаңыз, ал автоматтык түрдө <b>«Которулуп бүткөндөр»</b> бөлүмүнө өтөт — аралашпайт.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+</div>
+
+<div id="selectionBar" class="selection-bar">
+  <span id="selectionCountText">0 тандалды</span>
+  <button type="button" class="sel-done-btn" id="selMoveDoneBtn" onclick="bulkSetDone(true)">✅ Бүткөндөргө өткөрүү</button>
+  <button type="button" id="selMovePendingBtn" onclick="bulkSetDone(false)">↩ Котормого кайтаруу</button>
+  <button type="button" class="sel-del-btn" onclick="bulkDeleteVideos()">🗑 Өчүрүү</button>
+  <button type="button" class="sel-close-btn" onclick="clearSelection()">✕</button>
+</div>
+
+<div id="moreMenu" class="more-menu">
+  <button type="button" onclick="closeMoreMenu();syncVideosFromDrive()">🔄 Drive'дан жаңыртуу</button>
+  <button type="button" onclick="closeMoreMenu();openSettingsModal()">⚙️ Настройка (Drive & AI)</button>
+  <button type="button" onclick="closeMoreMenu();toggleDarkMode()">🌙 Түнкү / Күндүзгү режим</button>
+</div>
+
+<!-- ВИДЕО ЖҮКТӨӨ МОДАЛЫ -->
+<div id="uploadModal" class="modal-overlay">
+  <div class="modal">
+    <h2>🎥 Жаңы видео кошуу</h2>
+    <p>Видео Google Drive папкасына жүктөлүп, «Котормо видеолор» тизмесине түшөт.</p>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
+      <input type="text" id="uploadFileNumberInput" placeholder="Файл номери (мисалы: 1450) — бош калтырсаңыз файл аты алынат">
+      <input type="file" id="uploadVideoFileInput" accept="video/*,audio/*" multiple style="padding:10px;background:#fff;">
+    </div>
+    <div id="uploadProgressText" class="settings-muted" style="margin-top:10px;"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="closeModal('uploadModal')">Жабуу</button>
+      <button type="button" class="btn-green" id="uploadSubmitBtn" onclick="submitVideoUpload()">☁️ Drive'га жүктөө</button>
+    </div>
+  </div>
+</div>
+
+<!-- НАСТРОЙКА МОДАЛЫ -->
+<div id="settingsModal" class="modal-overlay">
+  <div class="modal" style="width:min(580px,96vw)">
+    <h2>⚙️ Настройка</h2>
+    <p>Google Drive туташуусу, Google Console Client ID жана Gemini AI ачкычы.</p>
+
+    <div class="settings-item">
+      <h3>👤 Google Аккаунт</h3>
+      <div id="settingsAccountInfo" class="settings-muted">Кире элексиз</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="settings-button" id="googleConnectBtn" onclick="connectGoogleAccount()">🔐 Google'га кирүү</button>
+        <button type="button" class="settings-button secondary" id="googleLogoutBtn" onclick="logoutGoogleAccount()" style="display:none">↪ Чыгуу</button>
+      </div>
+    </div>
+
+    <div class="settings-item">
+      <h3>🔑 Google Cloud Console Client ID</h3>
+      <div class="settings-muted" style="margin-bottom:8px;">GitHub Pages'те иштетүү үчүн Google Cloud Console'до уруксат берилген OAuth Client ID:</div>
+      <input type="text" id="settingsClientIdInput" placeholder="...apps.googleusercontent.com">
+      <button type="button" class="settings-button" onclick="saveClientIdFromSettings()">💾 Client ID сактоо</button>
+    </div>
+
+    <div class="settings-item">
+      <h3>📁 Google Drive папкасы (Куратор боюнча)</h3>
+      <div id="settingsFolderInfo" class="settings-muted">Папка тандала элек</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="settings-button" onclick="openDriveFolderPicker()">📂 Папка тандоо</button>
+        <button type="button" class="settings-button secondary" onclick="syncVideosFromDrive()">🔄 Азыр синхрондоо</button>
+      </div>
+    </div>
+
+    <div class="settings-item">
+      <h3>🤖 Абдулла AI (Gemini API Key)</h3>
+      <div class="settings-muted" style="margin-bottom:8px;">Видеону угуп кыргызча жазуу жана арабча которуу үчүн Gemini API ачкычы:</div>
+      <input type="password" id="settingsGeminiKeyInput" placeholder="AIzaSy...">
+      <button type="button" class="settings-button" onclick="saveGeminiKeyFromSettings()">💾 AI ачкычын сактоо</button>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="closeModal('settingsModal')">Жабуу</button>
+    </div>
+  </div>
+</div>
+
+<!-- DRIVE ПАПКА ТАНДОО МОДАЛЫ -->
+<div id="folderPickerModal" class="modal-overlay">
+  <div class="modal">
+    <h2>📂 Google Drive папкасын тандаңыз</h2>
+    <div style="display:flex;gap:8px;margin-top:10px;">
+      <input type="text" id="newDriveFolderName" placeholder="Жаңы папканын аты...">
+      <button type="button" class="settings-button" style="margin-top:0;white-space:nowrap;" onclick="createDriveFolderNow()">＋ Түзүү</button>
+    </div>
+    <div id="driveFolderList" class="folder-list"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="closeModal('folderPickerModal')">Жабуу</button>
+    </div>
+  </div>
+</div>
+
+<!-- КУРАТОР БАШКАРУУ -->
+<div id="curatorBackdrop" onclick="closeCuratorManager()"></div>
+<div id="curatorManager">
+  <div class="curator-modal-head">
+    <b>👤 Кураторлор</b>
+    <button type="button" class="curator-close-x" onclick="closeCuratorManager()">✕</button>
+  </div>
+  <div id="curatorRows"></div>
+  <input id="newCuratorName" type="text" maxlength="50" placeholder="Куратордун аты..." style="width:100%;padding:10px;border:1.5px solid var(--ln);border-radius:11px;margin-top:8px;">
+  <button type="button" class="curator-add-action" onclick="addCurator()">＋ Куратор кошуу</button>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+/* =========================================================
+   КОНФИГУРАЦИЯ ЖАНА НЕГИЗГИ АБАЛ
+========================================================= */
+const DEFAULT_GOOGLE_CLIENT_ID = "1070875797774-03j7qfohho2n7f2s2cvjbiqmasi55gue.apps.googleusercontent.com";
+const DRIVE_SCOPE = "openid email profile https://www.googleapis.com/auth/drive";
+
+let kotoruuFilter = "pending"; // "pending" (Котормо видеолор) | "done" (Которулуп бүткөндөр)
+let kotoruuYear = Number(localStorage.getItem("kotoruu_year") || "2027");
+let activeCurator = localStorage.getItem("kotoruu_active_curator") || "Ас-Сафа";
+let currentUser = null;
+let driveAccessToken = null;
+let tokenClient = null;
+let currentVideoId = null;
+let selectedIds = new Set();
+
+function showToast(msg) {
+    const t = document.getElementById("toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(window.__kotoruuToastTimer);
+    window.__kotoruuToastTimer = setTimeout(() => { t.style.display = "none"; }, 3200);
+}
+
+function escapeHTML(s) {
+    return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+}
+
+function getClientId() {
+    return (localStorage.getItem("kotoruu_google_client_id") || DEFAULT_GOOGLE_CLIENT_ID).trim();
+}
+function getGeminiKey() {
+    return (localStorage.getItem("takrir_abdulla_api_key_v1") || localStorage.getItem("kotoruu_gemini_key") || "").trim();
+}
+
+function getScopeKey() {
+    const u = currentUser?.sub || currentUser?.email || "guest";
+    const c = encodeURIComponent(activeCurator || "default");
+    return `${u}_c_${c}_y_${kotoruuYear}`;
+}
+function videosStorageKey() { return "kotoruu_videos_" + getScopeKey(); }
+function folderStorageKey() { return "kotoruu_folder_" + getScopeKey(); }
+
+function getVideos() {
+    try {
+        const arr = JSON.parse(localStorage.getItem(videosStorageKey()) || "[]");
+        return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+}
+function saveVideos(list) {
+    localStorage.setItem(videosStorageKey(), JSON.stringify(list || []));
+}
+function getSelectedFolder() {
+    try { return JSON.parse(localStorage.getItem(folderStorageKey()) || "null"); }
+    catch (e) { return null; }
+}
+function saveSelectedFolder(f) {
+    localStorage.setItem(folderStorageKey(), JSON.stringify(f));
+}
+
+/* =========================================================
+   СОЛ ПАНЕЛЬ, ЖЫЛ, КУРАТОР, ТҮНКҮ РЕЖИМ
+========================================================= */
+function toggleKotoruuSidebar(forceState) {
+    const collapsed = typeof forceState === "boolean"
+        ? forceState
+        : !document.body.classList.contains("sidebar-collapsed");
+    document.body.classList.toggle("sidebar-collapsed", collapsed);
+    const btn = document.getElementById("sidebarToggleBtn");
+    if (btn) {
+        btn.textContent = collapsed ? "▶" : "☰";
+        btn.title = collapsed ? "Сол тизмени ачуу" : "Сол тизмени жашыруу";
+    }
+    try { localStorage.setItem("kotoruuSidebarCollapsed", collapsed ? "1" : "0"); } catch (e) {}
+}
+
+function toggleYearMenu() {
+    const m = document.getElementById("yearMenu");
+    if (!m) return;
+    m.style.display = m.style.display === "block" ? "none" : "block";
+}
+function selectKotoruuYear(y) {
+    kotoruuYear = Number(y);
+    localStorage.setItem("kotoruu_year", String(kotoruuYear));
+    document.getElementById("userYear").textContent = kotoruuYear;
+    document.getElementById("yearMenu").style.display = "none";
+    currentVideoId = null;
+    clearSelection();
+    renderVideoList();
+    showWelcomeView();
+    if (driveAccessToken && getSelectedFolder()) syncVideosFromDrive();
+}
+
+function loadCurators() {
+    try {
+        const arr = JSON.parse(localStorage.getItem("kotoruu_curators") || '["Ас-Сафа","Бейт-Закат","Ас-Закат"]');
+        return Array.isArray(arr) && arr.length ? arr : ["Ас-Сафа"];
+    } catch (e) { return ["Ас-Сафа"]; }
+}
+function saveCurators(arr) { localStorage.setItem("kotoruu_curators", JSON.stringify(arr)); }
+
+function renderCuratorSelect() {
+    const names = loadCurators();
+    if (!names.includes(activeCurator)) activeCurator = names[0];
+    localStorage.setItem("kotoruu_active_curator", activeCurator);
+    const sel = document.getElementById("curatorSelect");
+    if (sel) {
+        sel.innerHTML = names.map(n => `<option value="${escapeHTML(n)}">${escapeHTML(n)}</option>`).join("");
+        sel.value = activeCurator;
+    }
+    const rows = document.getElementById("curatorRows");
+    if (rows) {
+        rows.innerHTML = names.map(n => `
+            <div class="curator-row">
+                <span class="curator-row-name">${escapeHTML(n)}</span>
+                <div class="curator-row-actions">
+                    <button type="button" class="curator-pick-btn" onclick="onCuratorChange('${escapeHTML(n)}');closeCuratorManager()">Тандоо</button>
+                    ${names.length > 1 ? `<button type="button" class="curator-del-btn" onclick="deleteCurator('${escapeHTML(n)}')">🗑</button>` : ""}
+                </div>
+            </div>
+        `).join("");
+    }
+}
+function onCuratorChange(val) {
+    if (!val) return;
+    activeCurator = val;
+    localStorage.setItem("kotoruu_active_curator", activeCurator);
+    currentVideoId = null;
+    clearSelection();
+    renderCuratorSelect();
+    renderVideoList();
+    showWelcomeView();
+    if (driveAccessToken && getSelectedFolder()) syncVideosFromDrive();
+}
+function openCuratorManager() {
+    renderCuratorSelect();
+    document.getElementById("curatorBackdrop").style.display = "block";
+    document.getElementById("curatorManager").style.display = "block";
+}
+function closeCuratorManager() {
+    document.getElementById("curatorBackdrop").style.display = "none";
+    document.getElementById("curatorManager").style.display = "none";
+}
+function addCurator() {
+    const inp = document.getElementById("newCuratorName");
+    const name = (inp?.value || "").trim();
+    if (!name) return;
+    const names = loadCurators();
+    if (!names.includes(name)) {
+        names.push(name);
+        saveCurators(names);
+    }
+    inp.value = "";
+    onCuratorChange(name);
+    closeCuratorManager();
+    showToast("✅ Куратор кошулду: " + name);
+}
+function deleteCurator(name) {
+    const names = loadCurators().filter(x => x !== name);
+    if (!names.length) return;
+    saveCurators(names);
+    if (activeCurator === name) activeCurator = names[0];
+    renderCuratorSelect();
+    renderVideoList();
+}
+
+function toggleMoreMenu() {
+    const m = document.getElementById("moreMenu");
+    m.style.display = m.style.display === "block" ? "none" : "block";
+}
+function closeMoreMenu() {
+    const m = document.getElementById("moreMenu");
+    if (m) m.style.display = "none";
+}
+function toggleDarkMode() {
+    const isDark = document.body.classList.toggle("dark-mode");
+    localStorage.setItem("kotoruu_dark_mode", isDark ? "1" : "0");
+}
+
+function openModal(id) { document.getElementById(id).style.display = "flex"; }
+function closeModal(id) { document.getElementById(id).style.display = "none"; }
+
+/* =========================================================
+   GOOGLE DRIVE AUTH & API
+========================================================= */
+function loadGoogleIdentity(cb) {
+    if (window.google?.accounts?.oauth2) { cb(); return; }
+    let s = document.getElementById("googleIdentityScript");
+    if (!s) {
+        s = document.createElement("script");
+        s.id = "googleIdentityScript";
+        s.src = "https://accounts.google.com/gsi/client";
+        s.onerror = () => showToast("❌ Google кирүү кызматы жүктөлгөн жок.");
+        document.head.appendChild(s);
+    }
+    const timer = setInterval(() => {
+        if (window.google?.accounts?.oauth2) {
+            clearInterval(timer);
+            cb();
+        }
+    }, 100);
+}
+
+function ensureDriveToken(forcePrompt = false) {
+    if (driveAccessToken && !forcePrompt) return Promise.resolve(driveAccessToken);
+    return new Promise((resolve, reject) => {
+        const cid = getClientId();
+        if (!cid) { reject(new Error("Google Client ID киргизилген эмес.")); return; }
+        loadGoogleIdentity(() => {
+            tokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: cid,
+                scope: DRIVE_SCOPE,
+                include_granted_scopes: true,
+                callback: (resp) => {
+                    if (resp?.access_token) {
+                        driveAccessToken = resp.access_token;
+                        resolve(driveAccessToken);
+                    } else {
+                        reject(new Error(resp?.error_description || resp?.error || "Google Drive уруксаты алынган жок."));
+                    }
+                }
+            });
+            tokenClient.requestAccessToken({ prompt: forcePrompt ? "select_account" : "" });
+        });
+    });
+}
+
+async function connectGoogleAccount() {
+    try {
+        const token = await ensureDriveToken(true);
+        const r = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+            headers: { Authorization: "Bearer " + token }
+        });
+        if (r.ok) {
+            currentUser = await r.json();
+            localStorage.setItem("kotoruu_google_user", JSON.stringify(currentUser));
+        }
+        updateSettingsAccountUI();
+        renderVideoList();
+        showToast("✅ Google аккаунт туташты!");
+        if (getSelectedFolder()) await syncVideosFromDrive();
+    } catch (e) {
+        showToast("❌ " + (e.message || "Кирүү катасы"));
+    }
+}
+
+function logoutGoogleAccount() {
+    currentUser = null;
+    driveAccessToken = null;
+    localStorage.removeItem("kotoruu_google_user");
+    updateSettingsAccountUI();
+    renderVideoList();
+    showToast("Аккаунттан чыктыңыз");
+}
+
+function updateSettingsAccountUI() {
+    const info = document.getElementById("settingsAccountInfo");
+    const cBtn = document.getElementById("googleConnectBtn");
+    const lBtn = document.getElementById("googleLogoutBtn");
+    if (info) info.textContent = currentUser?.email ? `Туташкан: ${currentUser.email}` : "Google аккаунтка кире элексиз";
+    if (cBtn) cBtn.style.display = currentUser ? "none" : "inline-block";
+    if (lBtn) lBtn.style.display = currentUser ? "inline-block" : "none";
+    const fInfo = document.getElementById("settingsFolderInfo");
+    const folder = getSelectedFolder();
+    if (fInfo) fInfo.textContent = folder ? `Тандалган папка: 📁 ${folder.name}` : "Папка тандала элек";
+}
+
+function openSettingsModal() {
+    updateSettingsAccountUI();
+    document.getElementById("settingsClientIdInput").value = getClientId();
+    document.getElementById("settingsGeminiKeyInput").value = getGeminiKey();
+    openModal("settingsModal");
+}
+function saveClientIdFromSettings() {
+    const v = document.getElementById("settingsClientIdInput").value.trim();
+    if (!v) { showToast("⚠️ Client ID бош болбошу керек."); return; }
+    localStorage.setItem("kotoruu_google_client_id", v);
+    tokenClient = null;
+    showToast("✅ Client ID сакталды");
+}
+function saveGeminiKeyFromSettings() {
+    const v = document.getElementById("settingsGeminiKeyInput").value.trim();
+    if (!v) { showToast("⚠️ API ачкычын жазыңыз."); return; }
+    localStorage.setItem("takrir_abdulla_api_key_v1", v);
+    localStorage.setItem("kotoruu_gemini_key", v);
+    showToast("✅ Gemini AI ачкычы сакталды");
+}
+
+async function openDriveFolderPicker() {
+    try {
+        const token = await ensureDriveToken(false);
+        openModal("folderPickerModal");
+        const listEl = document.getElementById("driveFolderList");
+        listEl.innerHTML = '<div class="settings-muted">Папкалар жүктөлүүдө...</div>';
+        const q = encodeURIComponent("mimeType='application/vnd.google-apps.folder' and trashed=false");
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&orderBy=modifiedTime desc&pageSize=50`, {
+            headers: { Authorization: "Bearer " + token }
+        });
+        const data = await res.json();
+        const folders = data.files || [];
+        listEl.innerHTML = folders.length
+            ? folders.map(f => `<div class="folder-row" onclick="chooseDriveFolder('${f.id}','${escapeHTML(f.name)}')"><span>📁 ${escapeHTML(f.name)}</span><span style="color:var(--brand);font-size:12px;">Тандоо</span></div>`).join("")
+            : '<div class="settings-muted">Папка табылган жок. Жогорудан жаңы папка түзүңүз.</div>';
+    } catch (e) {
+        showToast("❌ " + (e.message || "Drive папкаларын алууда ката кетти"));
+    }
+}
+
+async function createDriveFolderNow() {
+    const name = document.getElementById("newDriveFolderName").value.trim();
+    if (!name) { showToast("⚠️ Папка атын жазыңыз."); return; }
+    try {
+        const token = await ensureDriveToken(false);
+        const res = await fetch("https://www.googleapis.com/drive/v3/files", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+            body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder" })
+        });
+        const folder = await res.json();
+        if (folder?.id) {
+            document.getElementById("newDriveFolderName").value = "";
+            chooseDriveFolder(folder.id, folder.name);
+        }
+    } catch (e) {
+        showToast("❌ Папка түзүлгөн жок: " + (e.message || ""));
+    }
+}
+
+function chooseDriveFolder(id, name) {
+    saveSelectedFolder({ id, name });
+    closeModal("folderPickerModal");
+    updateSettingsAccountUI();
+    showToast("📁 Папка тандалды: " + name);
+    syncVideosFromDrive();
+}
+
+/* =========================================================
+   DRIVE СИНХРОНДОО, ЖҮКТӨӨ ЖАНА БӨЛҮҮ (КОТОРМО vs БҮТКӨН)
+========================================================= */
+function extractFileNumber(name) {
+    const m = String(name || "").match(/\d{2,}/);
+    return m ? m[0] : String(name || "").replace(/\.[^/.]+$/, "");
+}
+
+async function syncVideosFromDrive() {
+    const folder = getSelectedFolder();
+    if (!folder?.id) {
+        showToast("⚠️ Адегенде Настройкадан Google Drive папкасын тандаңыз.");
+        openSettingsModal();
+        return;
+    }
+    try {
+        const token = await ensureDriveToken(false);
+        showToast("🔄 Google Drive'дан видеолор жаңыланууда...");
+        const q = encodeURIComponent(`'${folder.id}' in parents and trashed=false and (mimeType contains 'video/' or mimeType contains 'audio/')`);
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,mimeType,webViewLink,createdTime,appProperties)&pageSize=200`, {
+            headers: { Authorization: "Bearer " + token }
+        });
+        if (!res.ok) throw new Error("Drive жооп берген жок (" + res.status + ")");
+        const data = await res.json();
+        const driveFiles = data.files || [];
+
+        const existing = getVideos();
+        const byId = new Map(existing.map(v => [v.driveId, v]));
+
+        const merged = driveFiles.map(df => {
+            const old = byId.get(df.id);
+            const doneFromDrive = df.appProperties?.kotoruuDone === "1";
+            const fileNumber = df.appProperties?.fileNumber || old?.fileNumber || extractFileNumber(df.name);
+            return {
+                id: old?.id || ("vid_" + df.id),
+                driveId: df.id,
+                name: df.name,
+                fileNumber,
+                mimeType: df.mimeType || "video/mp4",
+                webViewLink: df.webViewLink || `https://drive.google.com/file/d/${df.id}/view`,
+                translated: old ? Boolean(old.translated || doneFromDrive) : doneFromDrive,
+                kgText: old?.kgText || "",
+                arText: old?.arText || "",
+                createdAt: df.createdTime || old?.createdAt || new Date().toISOString()
+            };
+        });
+
+        saveVideos(merged);
+        renderVideoList();
+        showToast(`✅ Drive синхрондолду (${merged.length} видео)`);
+    } catch (e) {
+        showToast("❌ " + (e.message || "Синхрондоо катасы"));
+    }
+}
+
+function openUploadModal() {
+    if (!getSelectedFolder()?.id) {
+        showToast("⚠️ Адегенде Настройкадан Google Drive папкасын тандаңыз.");
+        openSettingsModal();
+        return;
+    }
+    document.getElementById("uploadFileNumberInput").value = "";
+    document.getElementById("uploadVideoFileInput").value = "";
+    document.getElementById("uploadProgressText").textContent = "";
+    openModal("uploadModal");
+}
+
+async function submitVideoUpload() {
+    const folder = getSelectedFolder();
+    if (!folder?.id) { showToast("⚠️ Папка тандалган эмес."); return; }
+    const files = Array.from(document.getElementById("uploadVideoFileInput").files || []);
+    if (!files.length) { showToast("⚠️ Видео файл тандаңыз."); return; }
+    const customNum = document.getElementById("uploadFileNumberInput").value.trim();
+    const btn = document.getElementById("uploadSubmitBtn");
+    const prog = document.getElementById("uploadProgressText");
+
+    btn.disabled = true;
+    try {
+        const token = await ensureDriveToken(false);
+        const list = getVideos();
+
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            const fn = (files.length === 1 && customNum) ? customNum : extractFileNumber(file.name);
+            prog.textContent = `⏳ Жүктөлүүдө (${i + 1}/${files.length}): ${file.name}...`;
+
+            const metadata = {
+                name: file.name,
+                parents: [folder.id],
+                appProperties: { kotoruuDone: "0", fileNumber: fn }
+            };
+            const form = new FormData();
+            form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
+            form.append("file", file);
+
+            const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,webViewLink,createdTime", {
+                method: "POST",
+                headers: { Authorization: "Bearer " + token },
+                body: form
+            });
+            if (!res.ok) throw new Error("Drive жүктөө катасы (" + res.status + ")");
+            const uploaded = await res.json();
+
+            list.unshift({
+                id: "vid_" + uploaded.id,
+                driveId: uploaded.id,
+                name: uploaded.name || file.name,
+                fileNumber: fn,
+                mimeType: uploaded.mimeType || file.type || "video/mp4",
+                webViewLink: uploaded.webViewLink || `https://drive.google.com/file/d/${uploaded.id}/view`,
+                translated: false,
+                kgText: "",
+                arText: "",
+                createdAt: uploaded.createdTime || new Date().toISOString()
+            });
+        }
+
+        saveVideos(list);
+        closeModal("uploadModal");
+        setKotoruuFilter("pending");
+        showToast("✅ Видео(лор) «Котормо видеолор» бөлүмүнө жүктөлдү!");
+    } catch (e) {
+        prog.textContent = "❌ " + (e.message || "Жүктөө катасы");
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function markDriveDoneFlag(driveId, isDone) {
+    if (!driveId || !driveAccessToken) return;
+    try {
+        await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveId)}`, {
+            method: "PATCH",
+            headers: { Authorization: "Bearer " + driveAccessToken, "Content-Type": "application/json" },
+            body: JSON.stringify({ appProperties: { kotoruuDone: isDone ? "1" : "0" } })
+        });
+    } catch (e) {}
+}
+
+/* =========================================================
+   ТИЗМЕ, ФИЛЬТР ЖАНА ВИДЕО АЧУУ
+========================================================= */
+function setKotoruuFilter(filter) {
+    kotoruuFilter = filter;
+    document.querySelectorAll("#fileFilters .filter-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.filter === filter);
+    });
+    clearSelection();
+    renderVideoList();
+}
+
+function updateBreadcrumb() {
+    const pt = document.getElementById("panelTitle");
+    if (!pt) return;
+    const title = kotoruuFilter === "done" ? "Которулуп бүткөндөр" : "Котормо видеолор";
+    const sub = kotoruuFilter === "done" ? "Которуусу даяр видеолор" : "Которула элек видеолор";
+    pt.innerHTML = `${title}<small>${escapeHTML(activeCurator)} • ${kotoruuYear} • ${sub}</small>`;
+}
+
+function renderVideoList() {
+    updateBreadcrumb();
+    const all = getVideos();
+    const pendingList = all.filter(v => !v.translated);
+    const doneList = all.filter(v => Boolean(v.translated));
+
+    document.getElementById("countPending").textContent = pendingList.length;
+    document.getElementById("countDone").textContent = doneList.length;
+
+    const q = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
+    const base = kotoruuFilter === "done" ? doneList : pendingList;
+    const shown = q
+        ? base.filter(v => String(v.fileNumber || "").toLowerCase().includes(q) || String(v.name || "").toLowerCase().includes(q) || String(v.kgText || "").toLowerCase().includes(q))
+        : base;
+
+    const listEl = document.getElementById("chatList");
+    if (!shown.length) {
+        listEl.innerHTML = `<div style="padding:28px 16px;text-align:center;color:var(--ink-2);font-size:13.5px;">
+            ${kotoruuFilter === "done" ? "Азырынча которулуп бүткөн видео жок." : "Азырынча котормо видео жок. «＋» баскычы аркылуу кошуңуз же Drive'дан жаңыртыңыз."}
+        </div>`;
+        return;
+    }
+
+    listEl.innerHTML = shown.map(v => {
+        const isActive = v.id === currentVideoId;
+        const isSel = selectedIds.has(v.id);
+        const preview = v.kgText ? v.kgText.slice(0, 48) : (v.name || "Видео");
+        return `<div class="chat-item ${isActive ? "active" : ""} ${isSel ? "selected-row" : ""}" onclick="openVideoItem('${v.id}')">
+            <div class="chat-avatar ${v.translated ? "done-avatar" : ""}">${escapeHTML(v.fileNumber || "🎥")}</div>
+            <div class="chat-body">
+                <div class="chat-top">
+                    <span class="chat-name">№ ${escapeHTML(v.fileNumber || v.name)}</span>
+                    <span class="chat-time">${v.translated ? "✅ Бүттү" : "⏳ Күтүүдө"}</span>
+                </div>
+                <div class="chat-preview">${escapeHTML(preview)}</div>
+            </div>
+            <div class="row-right-controls" onclick="event.stopPropagation()">
+                <button type="button" class="row-circle-check ${isSel ? "checked" : ""}" onclick="toggleRowSelect('${v.id}')" title="Тандоо">${isSel ? "✓" : ""}</button>
+                <button type="button" class="row-trash-btn" onclick="deleteVideoById('${v.id}')" title="Өчүрүү">🗑</button>
+            </div>
+        </div>`;
+    }).join("");
+}
+
+function showWelcomeView() {
+    document.getElementById("mainHeaderActions").style.display = "none";
+    document.getElementById("mainTitle").textContent = "Которуу";
+    document.getElementById("mainSubtitle").textContent = "Сол жактан видеону тандаңыз";
+    document.getElementById("mainHeaderAvatar").textContent = "🎥";
+    document.getElementById("messageArea").innerHTML = `<div class="welcome-box">
+        <div class="welcome-icon">🎙️</div>
+        <h2>Видео угуп которуу</h2>
+        <p><b>«Котормо видеолор»</b> бөлүмүнөн видео тандап, AI аркылуу кыргызча угуп, арабчага которуңуз.</p>
+        <p>Которулуп бүткөндөн кийин <b>«✅ Которулуп бүттү»</b> баскычын бассаңыз, ал автоматтык түрдө <b>«Которулуп бүткөндөр»</b> бөлүмүнө өтөт — аралашпайт.</p>
+    </div>`;
+}
+
+function openVideoItem(id) {
+    const v = getVideos().find(x => x.id === id);
+    if (!v) return;
+    currentVideoId = id;
+    document.getElementById("appShell").classList.add("mobile-chat-open");
+    renderVideoList();
+
+    document.getElementById("mainHeaderAvatar").textContent = v.translated ? "✅" : "🎥";
+    document.getElementById("mainTitle").textContent = `Файл № ${v.fileNumber || v.name}`;
+    document.getElementById("mainSubtitle").textContent = v.translated ? "✅ Которулуп бүткөн • " + v.name : "⏳ Котормо видео • " + v.name;
+    document.getElementById("mainHeaderActions").style.display = "flex";
+
+    const hdrDoneBtn = document.getElementById("toggleDoneHeaderBtn");
+    if (hdrDoneBtn) {
+        hdrDoneBtn.textContent = v.translated ? "↩ Котормого кайтаруу" : "✅ Которулуп бүттү";
+        hdrDoneBtn.classList.toggle("reopen", Boolean(v.translated));
+    }
+
+    const previewUrl = `https://drive.google.com/file/d/${encodeURIComponent(v.driveId)}/preview`;
+    document.getElementById("messageArea").innerHTML = `
+        <div class="video-player-card">
+            <div class="video-frame-wrap">
+                <iframe src="${previewUrl}" allow="autoplay; fullscreen" allowfullscreen></iframe>
+            </div>
+            <div class="video-meta-bar">
+                <span class="settings-muted">📁 ${escapeHTML(v.name)}</span>
+                <a href="${escapeHTML(v.webViewLink)}" target="_blank" rel="noopener">↗ Google Drive'дан ачуу</a>
+            </div>
+        </div>
+
+        <div class="takrir-speech-box" id="videoSpeechBox">
+            <div class="speech-box-head">
+                <div class="speech-box-title">🎙️ AI Видеону угуп которуу</div>
+                <div class="speech-box-actions">
+                    <button type="button" class="speech-btn primary" id="speechDriveBtn" onclick="transcribeCurrentDriveVideo()">🤖 Видеону угуп котор</button>
+                    <button type="button" class="speech-btn mic" id="speechMicBtn" onclick="toggleMicSpeech()">🎤 Микрофон</button>
+                    <label class="speech-btn file" style="cursor:pointer;">📎 Файлдан<input type="file" accept="audio/*,video/*" style="display:none" onchange="handleLocalSpeechFile(this)"></label>
+                    <button type="button" class="speech-btn expand" id="speechExpandBtn" onclick="toggleSpeechFullscreen()">⤢ Чоңойтуу</button>
+                </div>
+            </div>
+            <div id="speechBoxStatus" class="speech-status">Видеону AI аркылуу угуу үчүн «🤖 Видеону угуп котор» баскычын басыңыз.</div>
+            <div class="speech-cols">
+                <div class="speech-field">
+                    <div class="speech-field-head">
+                        <span>🇰🇬 Кыргызча текст</span>
+                        <div style="display:flex;gap:6px;">
+                            <button type="button" class="speech-mini-btn" onclick="copyTextarea('speechKgText')">📋 Көчүрүү</button>
+                            <button type="button" class="speech-mini-btn" onclick="retranslateToArabic()">🔄 Арабчага котор</button>
+                        </div>
+                    </div>
+                    <textarea id="speechKgText" class="speech-textarea" placeholder="Баланын кыргызча сөзү ушул жерге түшөт...">${escapeHTML(v.kgText || "")}</textarea>
+                </div>
+                <div class="speech-field">
+                    <div class="speech-field-head">
+                        <span>🇸🇦 Арабча котормо</span>
+                        <button type="button" class="speech-mini-btn" onclick="copyTextarea('speechArText')">📋 Көчүрүү</button>
+                    </div>
+                    <textarea id="speechArText" class="speech-textarea ar" placeholder="الترجمة العربية...">${escapeHTML(v.arText || "")}</textarea>
+                </div>
+            </div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+                <button type="button" class="speech-btn save" onclick="saveCurrentTexts(false)">💾 Сактоо</button>
+                <button type="button" class="speech-btn done" onclick="saveCurrentTexts(true)">${v.translated ? "💾 Сактоо (Бүткөндөрдө)" : "✅ Сактап, Бүткөндөргө өткөрүү"}</button>
+            </div>
+        </div>
+    `;
+}
+
+function closeMobileVideo() {
+    document.getElementById("appShell").classList.remove("mobile-chat-open");
+}
+
+function saveCurrentTexts(markAsDone) {
+    const list = getVideos();
+    const idx = list.findIndex(x => x.id === currentVideoId);
+    if (idx === -1) return;
+    list[idx].kgText = document.getElementById("speechKgText")?.value || "";
+    list[idx].arText = document.getElementById("speechArText")?.value || "";
+    if (markAsDone) {
+        list[idx].translated = true;
+        markDriveDoneFlag(list[idx].driveId, true);
+    }
+    saveVideos(list);
+    if (markAsDone && kotoruuFilter === "pending") {
+        showToast("✅ Которулуп бүттү! «Которулуп бүткөндөр» бөлүмүнө өттү.");
+        currentVideoId = null;
+        renderVideoList();
+        showWelcomeView();
+    } else {
+        renderVideoList();
+        showToast("💾 Тексттер сакталды!");
+    }
+}
+
+function toggleCurrentVideoDone() {
+    const list = getVideos();
+    const idx = list.findIndex(x => x.id === currentVideoId);
+    if (idx === -1) return;
+    const nextState = !list[idx].translated;
+    list[idx].translated = nextState;
+    list[idx].kgText = document.getElementById("speechKgText")?.value ?? list[idx].kgText;
+    list[idx].arText = document.getElementById("speechArText")?.value ?? list[idx].arText;
+    saveVideos(list);
+    markDriveDoneFlag(list[idx].driveId, nextState);
+    showToast(nextState ? "✅ «Которулуп бүткөндөр» бөлүмүнө өттү" : "↩ «Котормо видеолор» бөлүмүнө кайтарылды");
+    currentVideoId = null;
+    renderVideoList();
+    showWelcomeView();
+}
+
+function copyCurrentDriveLink() {
+    const v = getVideos().find(x => x.id === currentVideoId);
+    if (!v?.webViewLink) return;
+    navigator.clipboard.writeText(v.webViewLink).then(() => showToast("🔗 Шилтеме көчүрүлдү!"));
+}
+
+async function deleteVideoById(id) {
+    const list = getVideos();
+    const v = list.find(x => x.id === id);
+    if (!v) return;
+    if (!confirm(`«${v.fileNumber || v.name}» видеосун өчүрөсүзбү?`)) return;
+    if (v.driveId && driveAccessToken) {
+        try {
+            await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(v.driveId)}`, {
+                method: "PATCH",
+                headers: { Authorization: "Bearer " + driveAccessToken, "Content-Type": "application/json" },
+                body: JSON.stringify({ trashed: true })
+            });
+        } catch (e) {}
+    }
+    saveVideos(list.filter(x => x.id !== id));
+    selectedIds.delete(id);
+    if (currentVideoId === id) { currentVideoId = null; showWelcomeView(); }
+    renderVideoList();
+    showToast("🗑 Видео өчүрүлдү");
+}
+function deleteCurrentVideo() { if (currentVideoId) deleteVideoById(currentVideoId); }
+
+/* =========================================================
+   КӨП ТАНДОО (SELECTION BAR)
+========================================================= */
+function toggleRowSelect(id) {
+    if (selectedIds.has(id)) selectedIds.delete(id);
+    else selectedIds.add(id);
+    updateSelectionBar();
+    renderVideoList();
+}
+function clearSelection() {
+    selectedIds.clear();
+    updateSelectionBar();
+}
+function updateSelectionBar() {
+    const bar = document.getElementById("selectionBar");
+    if (!bar) return;
+    if (selectedIds.size > 0) {
+        bar.style.display = "flex";
+        document.getElementById("selectionCountText").textContent = `${selectedIds.size} тандалды`;
+    } else {
+        bar.style.display = "none";
+    }
+}
+function bulkSetDone(isDone) {
+    const list = getVideos();
+    list.forEach(v => {
+        if (selectedIds.has(v.id)) {
+            v.translated = isDone;
+            markDriveDoneFlag(v.driveId, isDone);
+        }
+    });
+    saveVideos(list);
+    clearSelection();
+    currentVideoId = null;
+    renderVideoList();
+    showWelcomeView();
+    showToast(isDone ? "✅ Тандалгандар бүткөндөргө өттү" : "↩ Тандалгандар котормого кайтарылды");
+}
+function bulkDeleteVideos() {
+    if (!confirm(`${selectedIds.size} видеону өчүрөсүзбү?`)) return;
+    const list = getVideos().filter(v => !selectedIds.has(v.id));
+    saveVideos(list);
+    clearSelection();
+    currentVideoId = null;
+    renderVideoList();
+    showWelcomeView();
+    showToast("🗑 Тандалган видеолор өчүрүлдү");
+}
+
+/* =========================================================
+   GEMINI AI — АУДИО УГУУ ЖАНА АРАБЧАГА КОТОРУУ
+========================================================= */
+function setSpeechStatus(msg, isErr = false) {
+    const el = document.getElementById("speechBoxStatus");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle("err", Boolean(isErr));
+}
+
+function toggleSpeechFullscreen() {
+    const box = document.getElementById("videoSpeechBox");
+    const btn = document.getElementById("speechExpandBtn");
+    if (!box) return;
+    const exp = box.classList.toggle("speech-expanded");
+    if (btn) btn.textContent = exp ? "⤡ Кичирейтүү" : "⤢ Чоңойтуу";
+}
+
+function copyTextarea(id) {
+    const el = document.getElementById(id);
+    if (!el || !el.value.trim()) { showToast("⚠️ Көчүрүүгө текст жок"); return; }
+    navigator.clipboard.writeText(el.value).then(() => showToast("📋 Көчүрүлдү!"));
+}
+
+async function callGeminiApi(apiKey, requestBody) {
+    const candidates = ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-3.5-flash-lite"];
+    let lastErr = null;
+    for (const modelName of candidates) {
+        try {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+                body: JSON.stringify(requestBody)
+            });
+            if (res.ok) return await res.json();
+            const err = await res.json().catch(() => ({}));
+            const msg = err?.error?.message || ("API катасы (" + res.status + ")");
+            lastErr = new Error(msg);
+            if (res.status !== 404 && res.status !== 400 && !/model|not found|supported/i.test(msg)) throw lastErr;
+        } catch (e) {
+            lastErr = e;
+            if (!/404|400|model|not found|supported/i.test(String(e?.message || ""))) throw e;
+        }
+    }
+    throw lastErr || new Error("AI модели жооп берген жок");
+}
+
+function arrayBufferToBase64(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = "";
+    for (let i = 0; i < bytes.byteLength; i += 0x8000) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(bin);
+}
+
+function encodeMonoWavBuffer(samples, rate) {
+    const buf = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(buf);
+    const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+    ws(0, "RIFF"); view.setUint32(4, 36 + samples.length * 2, true); ws(8, "WAVE");
+    ws(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true); view.setUint32(24, rate, true);
+    view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    ws(36, "data"); view.setUint32(40, samples.length * 2, true);
+    let off = 44;
+    for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        off += 2;
+    }
+    return buf;
+}
+
+async function extractAudioPayload(blob) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) {
+        let ctx = null;
+        try {
+            ctx = new AudioCtx();
+            const arr = await blob.arrayBuffer();
+            const decoded = await ctx.decodeAudioData(arr);
+            const rate = 16000;
+            const secs = Math.min(decoded.duration, 180);
+            const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(secs * rate)), rate);
+            const src = offline.createBufferSource();
+            src.buffer = decoded;
+            src.connect(offline.destination);
+            src.start(0, 0, secs);
+            const rendered = await offline.startRendering();
+            return { mimeType: "audio/wav", base64: arrayBufferToBase64(encodeMonoWavBuffer(rendered.getChannelData(0), rate)) };
+        } catch (e) {
+        } finally { if (ctx) ctx.close().catch(() => {}); }
+    }
+    if (blob.size > 20 * 1024 * 1024) throw new Error("Файл өтө чоң (>20 MB).");
+    return { mimeType: blob.type || "video/mp4", base64: arrayBufferToBase64(await blob.arrayBuffer()) };
+}
+
+async function recognizeAndTranslateBlob(blob) {
+    const apiKey = getGeminiKey();
+    if (!apiKey) {
+        setSpeechStatus("⚠️ Настройкадан Gemini AI ачкычын киргизиңиз.", true);
+        openSettingsModal();
+        return;
+    }
+    const v = getVideos().find(x => x.id === currentVideoId);
+    setSpeechStatus("⏳ Аудио иштелип жатат...");
+    const payload = await extractAudioPayload(blob);
+    setSpeechStatus("⏳ AI баланын сөзүн угуп, кыргызча жазып, арабча которуп жатат...");
+
+    const prompt = `Бул аудио/видео жазуудан баланын сүйлөгөн сөздөрүн (кыргызча, орусча же арабча) өтө кылдат угуп, так текстке түшүр.
+Файл номери: ${v?.fileNumber || ""}.
+ТАПШЫРМА:
+1. "kyrgyz": Бала эмне деп сүйлөгөнүн кыргыз тилинде так, катасыз, түшүнүктүү кылып жаз.
+2. "arabic": Ошол сөздү жетим баланын отчётуна ылайык сабаттуу, табигый, көркөм араб тилине котор.
+3. Эгер сөз угулбаса "kyrgyz" талаасына "[Сөз угулган жок]" деп жаз.
+ЖАЛАҢ JSON форматта жооп кайтар:
+{"kyrgyz": "...", "arabic": "..."}`;
+
+    const data = await callGeminiApi(apiKey, {
+        contents: [{ parts: [{ inlineData: { mimeType: payload.mimeType, data: payload.base64 } }, { text: prompt }] }],
+        generationConfig: { temperature: 0.15, responseMimeType: "application/json" }
+    });
+    const raw = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+    let parsed = { kyrgyz: raw, arabic: "" };
+    try { parsed = JSON.parse(raw.replace(/```json|```/g, "").trim()); } catch (e) {}
+
+    const kg = String(parsed.kyrgyz || "").trim();
+    const ar = String(parsed.arabic || "").trim();
+    document.getElementById("speechKgText").value = kg;
+    document.getElementById("speechArText").value = ar;
+    saveCurrentTexts(false);
+    setSpeechStatus("✅ Даяр! Кыргызча жазылып, арабчага которулду.");
+}
+
+async function transcribeCurrentDriveVideo() {
+    const v = getVideos().find(x => x.id === currentVideoId);
+    if (!v?.driveId) return;
+    const btn = document.getElementById("speechDriveBtn");
+    if (btn) btn.disabled = true;
+    try {
+        setSpeechStatus("⏳ Google Drive уруксаты текшерилүүдө...");
+        const token = await ensureDriveToken(false);
+        setSpeechStatus("⏳ Google Drive'дан видео жүктөлүп жатат...");
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(v.driveId)}?alt=media`, {
+            headers: { Authorization: "Bearer " + token }
+        });
+        if (!res.ok) throw new Error("Drive видеону жүктөй алган жок (" + res.status + ").");
+        await recognizeAndTranslateBlob(await res.blob());
+    } catch (e) {
+        setSpeechStatus("❌ " + (e.message || "Видеону угууда ката кетти"), true);
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function toggleMicSpeech() {
+    const btn = document.getElementById("speechMicBtn");
+    if (window.__micRec && window.__micRec.state === "recording") {
+        window.__micRec.stop();
+        return;
+    }
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const chunks = [];
+        const rec = new MediaRecorder(stream);
+        window.__micRec = rec;
+        rec.ondataavailable = e => { if (e.data?.size > 0) chunks.push(e.data); };
+        rec.onstop = async () => {
+            btn.classList.remove("recording");
+            btn.textContent = "🎤 Микрофон";
+            stream.getTracks().forEach(t => t.stop());
+            window.__micRec = null;
+            const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+            if (blob.size < 200) { setSpeechStatus("⚠️ Аудио жазылган жок.", true); return; }
+            try { await recognizeAndTranslateBlob(blob); }
+            catch (e) { setSpeechStatus("❌ " + (e.message || "Ката"), true); }
+        };
+        rec.start();
+        btn.classList.add("recording");
+        btn.textContent = "⏹ Токтотуу";
+        setSpeechStatus("🔴 Угуп жатат... Видеону ойнотуңуз же сүйлөңүз, бүткөндө «⏹ Токтотуу» басыңыз.");
+    } catch (e) {
+        setSpeechStatus("❌ Микрофонго уруксат берилген жок.", true);
+    }
+}
+
+async function handleLocalSpeechFile(inp) {
+    const file = inp?.files?.[0];
+    if (!file) return;
+    inp.value = "";
+    try { await recognizeAndTranslateBlob(file); }
+    catch (e) { setSpeechStatus("❌ " + (e.message || "Ката"), true); }
+}
+
+async function retranslateToArabic() {
+    const kg = (document.getElementById("speechKgText")?.value || "").trim();
+    if (!kg) { showToast("⚠️ Адегенде кыргызча текст жазыңыз."); return; }
+    const apiKey = getGeminiKey();
+    if (!apiKey) { showToast("⚠️ Настройкадан Gemini AI ачкычын киргизиңиз."); openSettingsModal(); return; }
+    setSpeechStatus("⏳ Арабчага которулуп жатат...");
+    try {
+        const data = await callGeminiApi(apiKey, {
+            contents: [{ parts: [{ text: `Төмөнкү кыргызча текстти жетим баланын отчётуна ылайык сабаттуу, табигый, көркөм араб тилине котор. Жалаң арабча котормосун ГАНА жаз.\n\nТекст:\n${kg}` }] }],
+            generationConfig: { temperature: 0.2 }
+        });
+        document.getElementById("speechArText").value = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+        saveCurrentTexts(false);
+        setSpeechStatus("✅ Арабчага которулуп сакталды!");
+    } catch (e) {
+        setSpeechStatus("❌ " + (e.message || "Котормо катасы"), true);
+    }
+}
+
+/* =========================================================
+   ИШТЕТҮҮ (INIT)
+========================================================= */
+document.addEventListener("click", (e) => {
+    const ym = document.getElementById("yearMenu");
+    if (ym && ym.style.display === "block" && !e.target.closest(".year-wrap")) ym.style.display = "none";
+    const mm = document.getElementById("moreMenu");
+    if (mm && mm.style.display === "block" && !e.target.closest(".more-menu") && !e.target.closest(".circle-btn")) mm.style.display = "none";
+});
+
+(function initApp() {
+    try { currentUser = JSON.parse(localStorage.getItem("kotoruu_google_user") || "null"); } catch (e) {}
+    if (localStorage.getItem("kotoruu_dark_mode") === "1") document.body.classList.add("dark-mode");
+    if (localStorage.getItem("kotoruuSidebarCollapsed") === "1") toggleKotoruuSidebar(true);
+    document.getElementById("userYear").textContent = kotoruuYear;
+    renderCuratorSelect();
+    renderVideoList();
+})();
+</script>
+</body>
+</html>
