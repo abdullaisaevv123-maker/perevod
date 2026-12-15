@@ -386,8 +386,16 @@ body.dark-mode .more-menu button:hover{background:#2a3942;}
     <div class="app-shell" id="appShell">
       <aside class="sidebar">
         <div id="panelTitle">Котормо видеолор</div>
-        <div class="search-area">
+        <div class="search-area" style="flex-direction:column;align-items:stretch;gap:6px;">
           <input id="searchInput" class="search-box" type="text" placeholder="🔎 Файл номерин же атын издөө..." oninput="renderVideoList()">
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button type="button" id="selectAllBtn" class="speech-mini-btn" style="flex:1;padding:7px 10px;font-size:12px;" onclick="toggleSelectAllVisible()">☑ Баарын тандоо</button>
+            <button type="button" id="batchTranslateBtn" class="speech-mini-btn" style="flex:1;padding:7px 10px;font-size:12px;background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;border:0;" onclick="startBatchTranslate()">🤖 Баарын которуу</button>
+          </div>
+          <div id="batchTranslateStatus" style="display:none;font-size:11.5px;font-weight:700;padding:7px 10px;border-radius:10px;background:var(--soft);color:var(--brand);align-items:center;justify-content:space-between;gap:6px;">
+            <span id="batchTranslateText">⏳ Которулууда...</span>
+            <button type="button" style="border:0;border-radius:7px;background:#dc2626;color:#fff;padding:3px 8px;font-size:11px;font-weight:700;" onclick="stopBatchTranslate()">⏹ Токтотуу</button>
+          </div>
         </div>
         <div id="chatList" class="chat-list"></div>
         <div id="sidebarPlusDock">
@@ -426,6 +434,8 @@ body.dark-mode .more-menu button:hover{background:#2a3942;}
 
 <div id="selectionBar" class="selection-bar">
   <span id="selectionCountText">0 тандалды</span>
+  <button type="button" onclick="toggleSelectAllVisible()">☑ Баарын тандоо</button>
+  <button type="button" style="background:#7c3aed;" onclick="startBatchTranslate(true)">🤖 Тандалгандарды которуу</button>
   <button type="button" class="sel-done-btn" id="selMoveDoneBtn" onclick="bulkSetDone(true)">✅ Бүткөндөргө өткөрүү</button>
   <button type="button" id="selMovePendingBtn" onclick="bulkSetDone(false)">↩ Котормого кайтаруу</button>
   <button type="button" class="sel-del-btn" onclick="bulkDeleteVideos()">🗑 Өчүрүү</button>
@@ -1086,6 +1096,29 @@ function updateBreadcrumb() {
     pt.innerHTML = `${title}<small>${escapeHTML(activeCurator)} • ${kotoruuYear} • ${sub}</small>`;
 }
 
+
+function getVisibleVideos() {
+    const all = getVideos();
+    const q = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
+    const base = kotoruuFilter === "done" ? all.filter(v => Boolean(v.translated)) : all.filter(v => !v.translated);
+    return q
+        ? base.filter(v => String(v.fileNumber || "").toLowerCase().includes(q) || String(v.name || "").toLowerCase().includes(q) || String(v.kgText || "").toLowerCase().includes(q))
+        : base;
+}
+
+function toggleSelectAllVisible() {
+    const shown = getVisibleVideos();
+    if (!shown.length) { showToast("⚠️ Тандоого видео жок."); return; }
+    const allSelected = shown.every(v => selectedIds.has(v.id));
+    if (allSelected) {
+        shown.forEach(v => selectedIds.delete(v.id));
+    } else {
+        shown.forEach(v => selectedIds.add(v.id));
+    }
+    updateSelectionBar();
+    renderVideoList();
+}
+
 function renderVideoList() {
     updateBreadcrumb();
     const all = getVideos();
@@ -1095,11 +1128,7 @@ function renderVideoList() {
     document.getElementById("countPending").textContent = pendingList.length;
     document.getElementById("countDone").textContent = doneList.length;
 
-    const q = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
-    const base = kotoruuFilter === "done" ? doneList : pendingList;
-    const shown = q
-        ? base.filter(v => String(v.fileNumber || "").toLowerCase().includes(q) || String(v.name || "").toLowerCase().includes(q) || String(v.kgText || "").toLowerCase().includes(q))
-        : base;
+    const shown = getVisibleVideos();
 
     const listEl = document.getElementById("chatList");
     if (!shown.length) {
@@ -1383,26 +1412,68 @@ function copyTextarea(id) {
 }
 
 async function callGeminiApi(apiKey, requestBody) {
-    const candidates = ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-3.5-flash-lite"];
+    const candidates = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"];
     let lastErr = null;
     for (const modelName of candidates) {
-        try {
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-                body: JSON.stringify(requestBody)
-            });
-            if (res.ok) return await res.json();
-            const err = await res.json().catch(() => ({}));
-            const msg = err?.error?.message || ("API катасы (" + res.status + ")");
-            lastErr = new Error(msg);
-            if (res.status !== 404 && res.status !== 400 && !/model|not found|supported/i.test(msg)) throw lastErr;
-        } catch (e) {
-            lastErr = e;
-            if (!/404|400|model|not found|supported/i.test(String(e?.message || ""))) throw e;
+        for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+                    body: JSON.stringify(requestBody)
+                });
+                if (res.ok) return await res.json();
+                const err = await res.json().catch(() => ({}));
+                const msg = err?.error?.message || ("API катасы (" + res.status + ")");
+                lastErr = new Error(msg);
+                if ((res.status === 429 || res.status === 503) && attempt === 0) {
+                    await new Promise(r => setTimeout(r, 2000));
+                    continue;
+                }
+                if (res.status !== 404 && res.status !== 400 && !/model|not found|supported/i.test(msg)) throw lastErr;
+                break;
+            } catch (e) {
+                lastErr = e;
+                if (/429|503|overloaded|quota/i.test(String(e?.message || "")) && attempt === 0) {
+                    await new Promise(r => setTimeout(r, 2000));
+                    continue;
+                }
+                if (!/404|400|model|not found|supported/i.test(String(e?.message || ""))) throw e;
+                break;
+            }
         }
     }
     throw lastErr || new Error("AI модели жооп берген жок");
+}
+
+async function uploadToGeminiFilesApi(apiKey, blob, mimeType) {
+    const res = await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files?uploadType=media", {
+        method: "POST",
+        headers: {
+            "x-goog-api-key": apiKey,
+            "Content-Type": mimeType || blob.type || "video/mp4"
+        },
+        body: blob
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error?.message || ("Gemini файл жүктөө катасы (" + res.status + ")"));
+    }
+    const data = await res.json();
+    const fileObj = data?.file || data;
+    if (!fileObj?.uri) throw new Error("Gemini файл URI алынган жок.");
+    // Wait briefly if state is PROCESSING
+    if (fileObj.state === "PROCESSING" && fileObj.name) {
+        for (let i = 0; i < 15; i++) {
+            await new Promise(r => setTimeout(r, 1500));
+            const st = await fetch(`https://generativelanguage.googleapis.com/v1beta/${fileObj.name}`, {
+                headers: { "x-goog-api-key": apiKey }
+            }).then(r => r.json()).catch(() => null);
+            if (!st || st.state === "ACTIVE") break;
+            if (st.state === "FAILED") throw new Error("Gemini видеону иштете алган жок.");
+        }
+    }
+    return { fileUri: fileObj.uri, mimeType: fileObj.mimeType || mimeType || "video/mp4" };
 }
 
 function arrayBufferToBase64(buf) {
@@ -1432,7 +1503,7 @@ function encodeMonoWavBuffer(samples, rate) {
     return buf;
 }
 
-async function extractAudioPayload(blob) {
+async function extractAudioPayload(blob, apiKey) {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (AudioCtx) {
         let ctx = null;
@@ -1440,20 +1511,58 @@ async function extractAudioPayload(blob) {
             ctx = new AudioCtx();
             const arr = await blob.arrayBuffer();
             const decoded = await ctx.decodeAudioData(arr);
-            const rate = 16000;
-            const secs = Math.min(decoded.duration, 180);
-            const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(secs * rate)), rate);
-            const src = offline.createBufferSource();
-            src.buffer = decoded;
-            src.connect(offline.destination);
-            src.start(0, 0, secs);
-            const rendered = await offline.startRendering();
-            return { mimeType: "audio/wav", base64: arrayBufferToBase64(encodeMonoWavBuffer(rendered.getChannelData(0), rate)) };
+            const rate = 12000;
+            const secs = Math.min(decoded.duration || 0, 240);
+            if (secs > 0) {
+                const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(secs * rate)), rate);
+                const src = offline.createBufferSource();
+                src.buffer = decoded;
+                src.connect(offline.destination);
+                src.start(0, 0, secs);
+                const rendered = await offline.startRendering();
+                const wavBuf = encodeMonoWavBuffer(rendered.getChannelData(0), rate);
+                if (wavBuf.byteLength <= 13 * 1024 * 1024) {
+                    return { inlineData: { mimeType: "audio/wav", data: arrayBufferToBase64(wavBuf) } };
+                }
+            }
         } catch (e) {
         } finally { if (ctx) ctx.close().catch(() => {}); }
     }
-    if (blob.size > 20 * 1024 * 1024) throw new Error("Файл өтө чоң (>20 MB).");
-    return { mimeType: blob.type || "video/mp4", base64: arrayBufferToBase64(await blob.arrayBuffer()) };
+    if (blob.size <= 13 * 1024 * 1024) {
+        return { inlineData: { mimeType: blob.type || "video/mp4", data: arrayBufferToBase64(await blob.arrayBuffer()) } };
+    }
+    const uploaded = await uploadToGeminiFilesApi(apiKey, blob, blob.type || "video/mp4");
+    return { fileData: { mimeType: uploaded.mimeType, fileUri: uploaded.fileUri } };
+}
+
+async function runGeminiTranslationForVideo(videoObj, blob, statusCb) {
+    const apiKey = getGeminiKey();
+    if (!apiKey) throw new Error("Настройкадан Gemini AI ачкычын киргизиңиз.");
+    if (statusCb) statusCb("⏳ Аудио иштелип жатат...");
+    const mediaPart = await extractAudioPayload(blob, apiKey);
+    if (statusCb) statusCb("⏳ AI баланын сөзүн угуп, кыргызча жазып, арабча которуп жатат...");
+
+    const prompt = `Бул аудио/видео жазуудан баланын сүйлөгөн сөздөрүн (кыргызча, орусча же арабча) өтө кылдат угуп, так текстке түшүр.
+Файл номери: ${videoObj?.fileNumber || ""}.
+ТАПШЫРМА:
+1. "kyrgyz": Бала эмне деп сүйлөгөнүн кыргыз тилинде так, катасыз, түшүнүктүү кылып жаз.
+2. "arabic": Ошол сөздү жетим баланын отчётуна ылайык сабаттуу, табигый, көркөм араб тилине котор.
+3. Эгер сөз угулбаса "kyrgyz" талаасына "[Сөз угулган жок]" деп жаз.
+ЖАЛАҢ JSON форматта жооп кайтар:
+{"kyrgyz": "...", "arabic": "..."}`;
+
+    const data = await callGeminiApi(apiKey, {
+        contents: [{ parts: [mediaPart, { text: prompt }] }],
+        generationConfig: { temperature: 0.15, responseMimeType: "application/json" }
+    });
+    const raw = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+    if (!raw) throw new Error("AI бош жооп кайтарды (кайра аракет кылып көрүңүз).");
+    let parsed = { kyrgyz: raw, arabic: "" };
+    try { parsed = JSON.parse(raw.replace(/```json|```/g, "").trim()); } catch (e) {}
+    return {
+        kg: String(parsed.kyrgyz || "").trim(),
+        ar: String(parsed.arabic || "").trim()
+    };
 }
 
 async function recognizeAndTranslateBlob(blob) {
@@ -1464,33 +1573,99 @@ async function recognizeAndTranslateBlob(blob) {
         return;
     }
     const v = getVideos().find(x => x.id === currentVideoId);
-    setSpeechStatus("⏳ Аудио иштелип жатат...");
-    const payload = await extractAudioPayload(blob);
-    setSpeechStatus("⏳ AI баланын сөзүн угуп, кыргызча жазып, арабча которуп жатат...");
-
-    const prompt = `Бул аудио/видео жазуудан баланын сүйлөгөн сөздөрүн (кыргызча, орусча же арабча) өтө кылдат угуп, так текстке түшүр.
-Файл номери: ${v?.fileNumber || ""}.
-ТАПШЫРМА:
-1. "kyrgyz": Бала эмне деп сүйлөгөнүн кыргыз тилинде так, катасыз, түшүнүктүү кылып жаз.
-2. "arabic": Ошол сөздү жетим баланын отчётуна ылайык сабаттуу, табигый, көркөм араб тилине котор.
-3. Эгер сөз угулбаса "kyrgyz" талаасына "[Сөз угулган жок]" деп жаз.
-ЖАЛАҢ JSON форматта жооп кайтар:
-{"kyrgyz": "...", "arabic": "..."}`;
-
-    const data = await callGeminiApi(apiKey, {
-        contents: [{ parts: [{ inlineData: { mimeType: payload.mimeType, data: payload.base64 } }, { text: prompt }] }],
-        generationConfig: { temperature: 0.15, responseMimeType: "application/json" }
-    });
-    const raw = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
-    let parsed = { kyrgyz: raw, arabic: "" };
-    try { parsed = JSON.parse(raw.replace(/```json|```/g, "").trim()); } catch (e) {}
-
-    const kg = String(parsed.kyrgyz || "").trim();
-    const ar = String(parsed.arabic || "").trim();
-    document.getElementById("speechKgText").value = kg;
-    document.getElementById("speechArText").value = ar;
+    const res = await runGeminiTranslationForVideo(v, blob, msg => setSpeechStatus(msg));
+    document.getElementById("speechKgText").value = res.kg;
+    document.getElementById("speechArText").value = res.ar;
     saveCurrentTexts(false);
     setSpeechStatus("✅ Даяр! Кыргызча жазылып, арабчага которулду.");
+}
+
+let batchStopRequested = false;
+function stopBatchTranslate() {
+    batchStopRequested = true;
+    showToast("⏹ Токтотулууда...");
+}
+
+async function startBatchTranslate(onlySelected = false) {
+    const apiKey = getGeminiKey();
+    if (!apiKey) {
+        showToast("⚠️ Адегенде Настройкадан Gemini AI ачкычын киргизиңиз.");
+        openSettingsModal();
+        return;
+    }
+    const visible = getVisibleVideos();
+    const targets = onlySelected
+        ? visible.filter(v => selectedIds.has(v.id))
+        : visible;
+    if (!targets.length) {
+        showToast("⚠️ Которууга видео табылган жок.");
+        return;
+    }
+    batchStopRequested = false;
+    const statusBox = document.getElementById("batchTranslateStatus");
+    const statusText = document.getElementById("batchTranslateText");
+    if (statusBox) statusBox.style.display = "flex";
+
+    let token;
+    try {
+        token = await ensureDriveToken(false);
+    } catch (e) {
+        if (statusBox) statusBox.style.display = "none";
+        showToast("❌ " + (e.message || "Google Drive уруксаты алынган жок"));
+        return;
+    }
+
+    let okCount = 0;
+    let errCount = 0;
+    for (let i = 0; i < targets.length; i++) {
+        if (batchStopRequested) break;
+        const v = targets[i];
+        if (statusText) statusText.textContent = `⏳ ${i + 1}/${targets.length}: № ${v.fileNumber || v.name}`;
+        try {
+            let res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(v.driveId)}?alt=media`, {
+                headers: { Authorization: "Bearer " + token }
+            });
+            if (res.status === 401) {
+                token = await ensureDriveToken(true);
+                res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(v.driveId)}?alt=media`, {
+                    headers: { Authorization: "Bearer " + token }
+                });
+            }
+            if (!res.ok) throw new Error("Drive катасы (" + res.status + ")");
+            const blob = await res.blob();
+            const tr = await runGeminiTranslationForVideo(v, blob);
+
+            const list = getVideos();
+            const idx = list.findIndex(x => x.id === v.id);
+            if (idx !== -1) {
+                list[idx].kgText = tr.kg;
+                list[idx].arText = tr.ar;
+                list[idx].translated = true;
+                saveVideos(list);
+                markDriveDoneFlag(list[idx].driveId, true);
+            }
+            okCount++;
+            renderVideoList();
+            if (currentVideoId === v.id) {
+                const kgEl = document.getElementById("speechKgText");
+                const arEl = document.getElementById("speechArText");
+                if (kgEl) kgEl.value = tr.kg;
+                if (arEl) arEl.value = tr.ar;
+            }
+        } catch (e) {
+            console.error("Batch translate error:", v.name, e);
+            errCount++;
+        }
+    }
+
+    if (statusBox) statusBox.style.display = "none";
+    clearSelection();
+    renderVideoList();
+    if (batchStopRequested) {
+        showToast(`⏹ Токтотулду. Даяр: ${okCount}, ката: ${errCount}`);
+    } else {
+        showToast(`✅ Бүттү! Которулду: ${okCount}${errCount ? ", ката: " + errCount : ""}`);
+    }
 }
 
 async function transcribeCurrentDriveVideo() {
